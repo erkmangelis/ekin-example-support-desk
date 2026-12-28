@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SupportDesk.Analyzers/SupportDesk.Analyzers.csproj" />
+    <Project Path="src/SupportDesk.Analyzers.CodeFixes/SupportDesk.Analyzers.CodeFixes.csproj" />
+    <Project Path="src/SupportDesk.Api/SupportDesk.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SupportDesk.Analyzers.Tests/SupportDesk.Analyzers.Tests.csproj" />
+    <Project Path="tests/SupportDesk.Api.IntegrationTests/SupportDesk.Api.IntegrationTests.csproj" />
+    <Project Path="tests/SupportDesk.Api.UnitTests/SupportDesk.Api.UnitTests.csproj" />
+  </Folder>
+</Solution>
