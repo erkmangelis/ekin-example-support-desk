@@ -1,5 +1,7 @@
 # API conventions
 
+> **In this app:** Ekin wrote this page around its notes example, which the desk replaced. The rules hold for the desk: `GET /v1/tickets` pages the same way (`status`, `assignee`, `priority`, `q`), `POST /v1/desks` takes an `Idempotency-Key`, and there is no v2 (it served only notes). Where a section names a notes route, read it as the pattern, not as a route this app has.
+
 How the endpoints behave, using Notes as the example. Follow the same rules when you add a feature.
 
 ## Versions

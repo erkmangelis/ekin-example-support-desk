@@ -1,5 +1,7 @@
 # Running organizations: audit, export, deletion and approvals
 
+> **In this app:** an organization's export has `data/Ticket.json`, `data/TicketMessage.json`, `data/TicketAttachment.json` and `data/HelpDesk.json` with the files. A user's export holds only what they own (their uploaded files): tickets belong to the desk. Examples below that name `Note.json` are Ekin's, written for its notes example.
+
 What a SaaS needs once real customers use it: owners can see what happened in their organization,
 take their data with them and delete it; every user can do the same with their own account; and
 platform staff can step in without being able to do anything drastic alone. The code is in

@@ -1,5 +1,7 @@
 # Tenancy
 
+> **In this app:** each company's desk is an organization; `POST /v1/desks` makes one. Mentions of notes below are Ekin's example, which the desk replaced: read `/v1/notes` as `/v1/tickets`.
+
 The API serves many **organizations** (tenants) from one shared database. Every row an organization
 owns carries its `OrganizationId`, and EF Core keeps the other organizations' rows out of every query.
 The code is in `src/SupportDesk.Api/Features/Tenancy`.

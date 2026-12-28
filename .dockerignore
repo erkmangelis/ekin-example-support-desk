@@ -13,3 +13,4 @@ tests/
 .env
 compose.yaml
 Dockerfile
+web/node_modules/

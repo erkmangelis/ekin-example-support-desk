@@ -1,5 +1,7 @@
 # Database
 
+> **In this app:** the desk tables are in `Data/DeskConfiguration.cs`. Tickets, messages and help desks keep their own times (`OpenedAt`, `CreatedAt`) because sample data needs past times, and `[NotAudited]` keeps the customer link's secret out of the audit. Mentions of notes below are Ekin's example, which the desk replaced.
+
 PostgreSQL 18 through EF Core and Npgsql. The context is `AppDbContext` in `src/SupportDesk.Api/Data`.
 
 ## Connection string

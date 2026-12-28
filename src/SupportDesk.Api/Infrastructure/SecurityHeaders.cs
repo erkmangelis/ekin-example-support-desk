@@ -47,5 +47,19 @@ internal static class SecurityHeaders
 
     /// <summary>The API's own paths; everything else is the web app.</summary>
     public static bool IsApi(PathString path) =>
-        path.StartsWithSegments("/v1") || path.StartsWithSegments("/health") || path.StartsWithSegments("/openapi") || path.StartsWithSegments("/metrics");
+        IsVersionSegment(path) || path.StartsWithSegments("/health") || path.StartsWithSegments("/openapi") || path.StartsWithSegments("/metrics");
+
+    /// <summary>Any <c>/v{n}</c> path is the API's, also a version that does not exist, so it answers 404 and never the web app.</summary>
+    private static bool IsVersionSegment(PathString path)
+    {
+        var value = path.Value;
+        if (value is null || value.Length < 3 || value[1] != 'v')
+        {
+            return false;
+        }
+
+        var end = value.IndexOf('/', 2);
+        var segment = end < 0 ? value.AsSpan(2) : value.AsSpan(2, end - 2);
+        return segment.Length > 0 && int.TryParse(segment, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _);
+    }
 }
