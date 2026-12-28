@@ -1,5 +1,7 @@
 # Plans and billing
 
+> **In this app:** the plans are Free, Team and Business (`appsettings.json`), the meters are `tickets` (a month), `members` and `storage` (bytes), and the feature is `ticket-export`. Owners pay through a simulated provider (`Features/Billing/SimulatedPayments.cs`): `POST /v1/organizations/{id}/billing/checkout`, then the provider page at `/pay/{checkoutId}`. The examples below are Ekin's, written for its notes example.
+
 Every organization is on a plan. A plan names the features it includes and the limits it sets, and
 the API answers **402 Payment Required** when an organization asks for something its plan does not
 allow, so a client can offer an upgrade instead of an error.

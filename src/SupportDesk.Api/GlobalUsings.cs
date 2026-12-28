@@ -1,15 +1,16 @@
 // The project's own namespaces, kept here so every file's using list stays sorted whatever the project is named.
 global using SupportDesk.Api.Common;
 global using SupportDesk.Api.Data;
+global using SupportDesk.Api.Demo;
 global using SupportDesk.Api.Features.ApiKeys;
 global using SupportDesk.Api.Features.Approvals;
 global using SupportDesk.Api.Features.Audit;
 global using SupportDesk.Api.Features.Auth;
 global using SupportDesk.Api.Features.Billing;
 global using SupportDesk.Api.Features.Compliance;
+global using SupportDesk.Api.Features.Desk;
 global using SupportDesk.Api.Features.Files;
 global using SupportDesk.Api.Features.Jobs;
-global using SupportDesk.Api.Features.Notes;
 global using SupportDesk.Api.Features.Profiles;
 global using SupportDesk.Api.Features.Realtime;
 global using SupportDesk.Api.Features.Tenancy;

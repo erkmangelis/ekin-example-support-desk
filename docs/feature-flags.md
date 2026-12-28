@@ -1,5 +1,7 @@
 # Feature flags
 
+> **In this app:** the one flag is `TicketExport`, on `GET /v1/tickets/export`. The example below is Ekin's `NoteExport`, which it replaced.
+
 Flags turn a feature on or off without a deploy, with
 [Microsoft.FeatureManagement](https://learn.microsoft.com/azure/azure-app-configuration/feature-management-dotnet-reference)
 (MIT). They are read from configuration, so `appsettings.json`, environment variables and user

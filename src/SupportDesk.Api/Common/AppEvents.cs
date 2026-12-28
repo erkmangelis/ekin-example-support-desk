@@ -3,11 +3,11 @@ namespace SupportDesk.Api.Common;
 /// <summary>Event types the app publishes. Clients and webhook subscribers see these names.</summary>
 internal static class AppEventTypes
 {
-    public const string NoteCreated = "note.created";
-    public const string NoteUpdated = "note.updated";
-    public const string NoteDeleted = "note.deleted";
+    public const string TicketCreated = "ticket.created";
+    public const string TicketUpdated = "ticket.updated";
+    public const string TicketMessage = "ticket.message";
 
-    public static readonly string[] All = [NoteCreated, NoteUpdated, NoteDeleted];
+    public static readonly string[] All = [TicketCreated, TicketUpdated, TicketMessage];
 }
 
 /// <summary>

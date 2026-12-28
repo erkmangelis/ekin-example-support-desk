@@ -1,5 +1,7 @@
 # Real-time
 
+> **In this app:** the events are `ticket.created`, `ticket.updated` and `ticket.message` (`Common/AppEvents.cs`). Ekin addresses a user, not an organization, so `DeskEvents` sends each event to every member of the desk. The examples below are Ekin's, written for its notes example.
+
 Connected clients hear about changes as they happen, on three channels. All three carry the same
 events; pick the one that suits the client.
 

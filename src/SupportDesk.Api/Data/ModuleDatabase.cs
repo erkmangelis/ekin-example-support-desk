@@ -17,7 +17,9 @@ internal sealed record ModuleDatabase(Type ContextType)
         where TContext : DbContext
     {
         services.AddDbContext<TContext>((provider, options) => options
-            .UseAppDatabase(provider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString, historyTable));
+            .UseAppDatabase(
+                provider.GetRequiredService<DatabaseRouting>().ConnectionString ?? provider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString,
+                historyTable));
         services.AddSingleton(new ModuleDatabase(typeof(TContext)));
         return services;
     }

@@ -13,7 +13,17 @@ template with these options:
 - Tenancy: organizations in one shared database (`src/SupportDesk.Api/Features/Tenancy`). Requests
   name their organization in the `X-Organization-Id` header, or work in the caller's personal one.
 - Billing: plans with features and limits from `Billing:Plans`, assigned by platform admins
-  (`src/SupportDesk.Api/Features/Billing`).
+  (`src/SupportDesk.Api/Features/Billing`), and paid for through a simulated provider
+  (`src/SupportDesk.Api/Features/Billing/SimulatedPayments.cs`).
+- Storage: S3-compatible object storage (`src/SupportDesk.Api/Features/Files`).
+- Real-time: SignalR, server-sent events and WebSockets (`src/SupportDesk.Api/Features/Realtime`).
+
+It is an example app: a help desk for several companies (`docs/needs.md` says what it must do).
+Each company's desk is an organization. Customers have no account; agents, admins and owners do.
+The web app in `web/` (React, Vite, TypeScript) builds into the API's `wwwroot` folder (ignored by
+git), which the API serves. `src/SupportDesk.Api/Demo/` is demo-only machinery (a PostgreSQL
+database per visitor) that a real deployment leaves off with `Demo:Enabled=false`; keep it out of
+the desk code.
 
 ## Commands
 
@@ -53,7 +63,9 @@ fits the task instead of improvising:
   versioned group in `Program.cs`. Add a version only for a breaking change, and map only the
   endpoints that change to it with `MapToApiVersion`; see `docs/api.md`.
 - Endpoints return `TypedResults`. Errors are ProblemDetails (`TypedResults.Problem`), never plain strings.
-- Validate request contracts with DataAnnotations; the built-in validation runs them.
+- Validate request contracts with DataAnnotations; the built-in validation runs them, but only on
+  `public` types and JSON bodies. Multipart forms (tickets and replies with files) are validated by
+  `FormReader` in `DeskEndpoints.cs`.
 - Request contracts list only the fields a client may set. Never bind an entity directly.
 - Settings are typed options classes with `ValidateOnStart`. No secrets in appsettings files.
 - Use the injected `TimeProvider`, not `DateTime.Now`, so tests can control time (analyzer EK0001).
@@ -92,15 +104,23 @@ fits the task instead of improvising:
 - Files go through `FileProcessor`, whatever the route, and live in storage under `ObjectKeys`
   built from the file id. Never build a storage key from client input, never trust a client's
   content type (`FileSignatures` decides) and serve files as attachments only. See `docs/files.md`.
-- Every write of a note goes through `NoteService` (`Features/Notes`), whatever the API style:
-  it checks limits and ownership, and removes cache entries and publishes events and messages.
-  Endpoints only turn its `NoteResult` into their protocol's answer.
+- Every write of a ticket goes through `TicketService` (`Features/Desk`): it takes the plan's
+  ticket quota, stores files through `FileProcessor` within the storage limit, numbers tickets per
+  desk, queues the emails and publishes the events. Reads go through `TicketReader`. Endpoints only
+  turn a `DeskError` into a problem with `DeskProblems`.
+- Customers reach a ticket only through the secret in its link (`TicketLinks`; stored hashed, and
+  data-protected so emails can repeat it). An unknown or malformed secret answers 404. Customer
+  views never show internal notes or their files. Secrets on an audited entity get `[NotAudited]`.
+- Desk events go to every member of the desk through `DeskEvents`, never as a broadcast: a null
+  user would reach every organization.
+- Desk entities keep their own times (`OpenedAt`, `CreatedAt`) instead of `IRecordMetadata`,
+  because the sample data needs past times.
 - Call other services only through a client registered with `AddOutboundClient`, naming the hosts
   it may call. Never `new HttpClient()`, and never follow redirects. See `docs/outbound-http.md`.
 - Publish changes with `AppEvents.PublishAsync` after saving, with a type from `AppEventTypes`;
   real-time clients and webhook subscribers both get it from there.
-- Send email by rendering a message with `EmailTemplates` (add a method for a new message) and
-  passing it to `IEmailTransport`. Never build HTML by hand from user input.
+- Send email by rendering a message with `EmailTemplates` (account email) or `TicketEmailTemplates`
+  (ticket email; add a method for a new message) and passing it to `IEmailTransport`. Never build HTML by hand from user input.
 - Client-facing text in problem responses is English in code with a matching entry in
   `Resources/Messages.resx` and every `Messages.<language>.resx`; `MessagesTests` checks the keys.
   Never change the formatting culture per request, and compare identifiers ordinally. See
@@ -128,11 +148,12 @@ fits the task instead of improvising:
   Log security events through `SecurityLog`, never with a user's email. See `docs/account-security.md`.
 - Guard admin endpoints with `.RequirePermission(Permissions.X)`, never with role names. Roles map
   to permissions in `Features/Auth/Permissions.cs`; add a permission there for a new admin action.
-- Endpoints an API key may call use a user-or-key policy (`services.AddUserOrKeyPolicy(name, scope)`,
-  see `AddNotes`) with a scope from `ApiKeyScopes`. Everything else stays user-only, so keys never
-  manage keys or reach admin endpoints.
-- Check ownership with the resource policy (`NotePolicies.Owner` is the example) and answer 404,
-  not 403, for another user's resource.
+- Endpoints an API key may call use a user-or-key policy (`services.AddUserOrKeyPolicy(name, scope)`)
+  with a scope from `ApiKeyScopes`. Only Ekin's file endpoints take a key; the desk is user-only,
+  so keys never manage keys or reach admin or desk endpoints.
+- Inside a desk, owners and admins change the desk and invite people; agents (members) work
+  tickets. Only owners pay. A ticket number from another desk answers 404; naming a desk you are
+  not a member of in `X-Organization-Id` answers Ekin's 403.
 - Add an integration test proving one user cannot read or change another user's data.
 - Add an integration test proving one organization cannot read or change another's data, with the
   same user in both (`TenantIsolationTests` is the example). Another organization's organization

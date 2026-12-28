@@ -6,10 +6,11 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
+using SupportDesk.Api.IntegrationTests.Desk;
 
 namespace SupportDesk.Api.IntegrationTests.Realtime;
 
-/// <summary>Connected clients on each channel hear about note changes as they happen.</summary>
+/// <summary>Connected clients on each channel hear about ticket changes in their desks as they happen.</summary>
 public sealed class RealtimeTests(ApiFactory api)
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(15);
@@ -18,32 +19,32 @@ public sealed class RealtimeTests(ApiFactory api)
     private static readonly int[] _futureVersion = [99];
 
     [Fact]
-    public async Task A_signalr_client_hears_about_a_new_note()
+    public async Task A_signalr_client_hears_about_a_new_ticket()
     {
-        var (client, token) = await CallerAsync();
+        var (client, token, slug) = await CallerAsync();
         var title = UniqueTitle();
         var heard = new TaskCompletionSource<Received>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var connection = Hub(token);
         connection.On<Received>(RealtimeHub.EventMethod, message =>
         {
-            if (message.Type == AppEventTypes.NoteCreated && message.Data.GetProperty("title").GetString() == title)
+            if (message.Type == AppEventTypes.TicketCreated && message.Data.GetProperty("subject").GetString() == title)
             {
                 heard.TrySetResult(message);
             }
         });
         await connection.StartAsync(TestContext.Current.CancellationToken);
 
-        var note = await CreateNoteAsync(client, title);
+        var ticketId = await OpenAsync(client, slug, title);
 
         var message = await heard.Task.WaitAsync(_wait, TestContext.Current.CancellationToken);
-        Assert.Equal(note.Id, message.Data.GetProperty("id").GetGuid());
+        Assert.Equal(ticketId, message.Data.GetProperty("ticketId").GetGuid());
         Assert.NotEqual(default, await connection.InvokeAsync<DateTimeOffset>(nameof(RealtimeHub.Ping), TestContext.Current.CancellationToken));
     }
 
     [Fact]
-    public async Task An_event_stream_hears_about_a_new_note()
+    public async Task An_event_stream_hears_about_a_new_ticket()
     {
-        var (client, _) = await CallerAsync();
+        var (client, _, slug) = await CallerAsync();
         var title = UniqueTitle();
         using var timeout = Timeout();
         using var response = await client.GetAsync(new Uri("/v1/realtime/events", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, timeout.Token);
@@ -52,29 +53,29 @@ public sealed class RealtimeTests(ApiFactory api)
         Assert.True(await events.MoveNextAsync());
         Assert.Equal(RealtimeEndpoints.ConnectedEvent, events.Current.EventType);
 
-        var note = await CreateNoteAsync(client, title);
+        var ticketId = await OpenAsync(client, slug, title);
 
-        var heard = await NextAsync(events, item => item.EventType == AppEventTypes.NoteCreated && Data(item).GetProperty("title").GetString() == title);
-        Assert.Equal(note.Id, Data(heard).GetProperty("id").GetGuid());
+        var heard = await NextAsync(events, item => item.EventType == AppEventTypes.TicketCreated && Data(item).GetProperty("subject").GetString() == title);
+        Assert.Equal(ticketId, Data(heard).GetProperty("ticketId").GetGuid());
         Assert.False(string.IsNullOrEmpty(heard.EventId));
     }
 
     [Fact]
-    public async Task A_user_hears_only_about_their_own_notes()
+    public async Task An_agent_hears_only_about_their_own_desks_tickets()
     {
-        var (other, _) = await CallerAsync();
-        var (client, _) = await CallerAsync();
+        var (other, _, otherSlug) = await CallerAsync();
+        var (client, _, slug) = await CallerAsync();
         using var timeout = Timeout();
         using var response = await client.GetAsync(new Uri("/v1/realtime/events", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         await using var events = SseParser.Create(await response.Content.ReadAsStreamAsync(timeout.Token)).EnumerateAsync(timeout.Token).GetAsyncEnumerator(timeout.Token);
         Assert.True(await events.MoveNextAsync());
 
-        await CreateNoteAsync(other, UniqueTitle());
-        var own = await CreateNoteAsync(client, UniqueTitle());
+        await OpenAsync(other, otherSlug, UniqueTitle());
+        var own = await OpenAsync(client, slug, UniqueTitle());
 
-        // Events arrive in order, so the first note event is the user's own only if the other one never came.
+        // Events arrive in order, so the first ticket event is the user's own desk's only if the other one never came.
         var first = await NextAsync(events, item => item.EventType != RealtimeEndpoints.HeartbeatEvent);
-        Assert.Equal(own.Id, Data(first).GetProperty("id").GetGuid());
+        Assert.Equal(own, Data(first).GetProperty("ticketId").GetGuid());
     }
 
     [Fact]
@@ -90,7 +91,7 @@ public sealed class RealtimeTests(ApiFactory api)
     [Fact]
     public async Task A_browser_websocket_can_sign_in_with_the_token_in_the_query_string()
     {
-        var (_, token) = await CallerAsync();
+        var (_, token, _) = await CallerAsync();
 
         using var socket = await ConnectAsync(token: null, query: $"?access_token={Uri.EscapeDataString(token!)}");
         await SendAsync(socket, new { type = "hello", versions = _knownVersion });
@@ -99,9 +100,9 @@ public sealed class RealtimeTests(ApiFactory api)
     }
 
     [Fact]
-    public async Task A_websocket_client_agrees_a_version_and_hears_about_a_new_note()
+    public async Task A_websocket_client_agrees_a_version_and_hears_about_a_new_ticket()
     {
-        var (client, token) = await CallerAsync();
+        var (client, token, slug) = await CallerAsync();
         var title = UniqueTitle();
         using var socket = await ConnectAsync(token);
 
@@ -113,19 +114,19 @@ public sealed class RealtimeTests(ApiFactory api)
         await SendAsync(socket, new { type = "ping" });
         Assert.Equal("pong", (await ReceiveAsync(socket, frame => frame.GetProperty("type").GetString() != "event")).GetProperty("type").GetString());
 
-        var note = await CreateNoteAsync(client, title);
-        // Other tests' events reach this socket too (some carry no title), so wait for this note's own event.
-        var frame = await ReceiveAsync(socket, frame => frame.GetProperty("type").GetString() != "event" || IsNoteCreated(frame, title));
+        var ticketId = await OpenAsync(client, slug, title);
+        // Other tests' events reach this socket too (some carry no title), so wait for this ticket's own event.
+        var frame = await ReceiveAsync(socket, frame => frame.GetProperty("type").GetString() != "event" || IsTicketCreated(frame, title));
 
         Assert.Equal("event", frame.GetProperty("type").GetString());
-        Assert.Equal(AppEventTypes.NoteCreated, frame.GetProperty("event").GetString());
-        Assert.Equal(note.Id, frame.GetProperty("data").GetProperty("id").GetGuid());
+        Assert.Equal(AppEventTypes.TicketCreated, frame.GetProperty("event").GetString());
+        Assert.Equal(ticketId, frame.GetProperty("data").GetProperty("ticketId").GetGuid());
     }
 
     [Fact]
     public async Task A_websocket_client_with_no_supported_version_is_refused()
     {
-        var (_, token) = await CallerAsync();
+        var (_, token, _) = await CallerAsync();
         using var socket = await ConnectAsync(token);
 
         await SendAsync(socket, new { type = "hello", versions = _futureVersion });
@@ -140,7 +141,7 @@ public sealed class RealtimeTests(ApiFactory api)
     [Fact]
     public async Task A_frame_that_is_not_json_closes_the_websocket()
     {
-        var (_, token) = await CallerAsync();
+        var (_, token, _) = await CallerAsync();
         using var socket = await ConnectAsync(token);
 
         await socket.SendAsync(Encoding.UTF8.GetBytes("hello?"), WebSocketMessageType.Text, endOfMessage: true, TestContext.Current.CancellationToken);
@@ -151,7 +152,7 @@ public sealed class RealtimeTests(ApiFactory api)
     [Fact]
     public async Task A_page_on_another_site_cannot_connect()
     {
-        var (client, _) = await CallerAsync();
+        var (client, _, _) = await CallerAsync();
         using var request = new HttpRequestMessage(HttpMethod.Get, "/v1/realtime/events");
         request.Headers.Add("Origin", "https://evil.example");
 
@@ -162,10 +163,12 @@ public sealed class RealtimeTests(ApiFactory api)
 
     private sealed record Received(string Id, string Type, DateTimeOffset OccurredAt, JsonElement Data);
 
-    private async Task<(HttpClient Client, string? Token)> CallerAsync()
+    /// <summary>A signed-in owner of a new desk.</summary>
+    private async Task<(HttpClient Client, string? Token, string Slug)> CallerAsync()
     {
         var user = await TestUsers.SignInNewUserAsync(api);
-        return (user.Client, user.AccessToken);
+        var desk = await user.Client.CreateDeskAsync();
+        return (user.Client, user.AccessToken, desk.Slug);
     }
 
     private HubConnection Hub(string? token) => new HubConnectionBuilder()
@@ -208,9 +211,9 @@ public sealed class RealtimeTests(ApiFactory api)
     private static Task SendAsync(WebSocket socket, object frame) =>
         socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(frame), WebSocketMessageType.Text, endOfMessage: true, TestContext.Current.CancellationToken);
 
-    private static bool IsNoteCreated(JsonElement frame, string title) =>
-        frame.GetProperty("event").GetString() == AppEventTypes.NoteCreated
-        && frame.GetProperty("data").TryGetProperty("title", out var heard)
+    private static bool IsTicketCreated(JsonElement frame, string title) =>
+        frame.GetProperty("event").GetString() == AppEventTypes.TicketCreated
+        && frame.GetProperty("data").TryGetProperty("subject", out var heard)
         && heard.GetString() == title;
 
     /// <summary>The next frame <paramref name="match"/> accepts; other tests' events may come first.</summary>
@@ -266,11 +269,11 @@ public sealed class RealtimeTests(ApiFactory api)
 
     private static JsonElement Data(SseItem<string> item) => JsonSerializer.Deserialize<JsonElement>(item.Data).GetProperty("data");
 
-    private static async Task<NoteResponse> CreateNoteAsync(HttpClient client, string title)
+    /// <summary>A customer opens a ticket on the desk; answers the ticket's id as the owner sees it.</summary>
+    private async Task<Guid> OpenAsync(HttpClient owner, string slug, string subject)
     {
-        var created = await client.PostAsJsonAsync("/v1/notes", new { title, content = "Live" }, TestContext.Current.CancellationToken);
-        created.EnsureSuccessStatusCode();
-        return (await created.Content.ReadFromJsonAsync<NoteResponse>(TestContext.Current.CancellationToken))!;
+        var opened = await api.OpenTicketAsync(slug, subject);
+        return (await owner.GetFromJsonAsync<TicketResponse>($"/v1/tickets/{opened.Number}", TestContext.Current.CancellationToken))!.Id;
     }
 
     private static CancellationTokenSource Timeout()

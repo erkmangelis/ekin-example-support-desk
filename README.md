@@ -1,8 +1,58 @@
-# SupportDesk
+# Support desk: an Ekin example
 
-An HTTP API on .NET 10, generated from the `ek-api` template (see `template-origin.json`).
+A help desk sold to small companies as a service, built with [Ekin](https://getekin.dev) 1.5.0 as
+an example and a lab test of the template. Each company gets its own desk: customers write in from
+a public help page without an account and follow their request through a private link; agents,
+admins and owners work one shared queue with internal notes, attachments, assignment, priorities
+and live updates. Companies pay per seat on Free, Team or Business plans through a simulated
+payment provider. The sample companies, Northwind Cloud and Brightlane Hardware, are made up.
 
-## Run it
+What it had to do: [docs/needs.md](docs/needs.md). What fit in Ekin and what did not:
+[docs/findings.md](docs/findings.md).
+
+![The agents' queue](docs/screenshots/agent-queue.png)
+
+## Try it
+
+With [Docker Desktop](https://www.docker.com/products/docker-desktop/) running, from this folder:
+
+```bash
+docker compose -f compose.demo.yaml up --build
+```
+
+Open <http://localhost:8080>. The first build takes a few minutes. Every browser tab gets its own
+copy of the sample desks (its own PostgreSQL database): open requests as a customer, sign in as any
+sample agent in one click, reply, assign, pay for a plan with the test card 4242 4242 4242 4242, and
+close the tab to start fresh. Nobody sees what anyone else typed. Emails do not go out; the
+**Emails** button in the top bar shows what was sent, with working links. Stop with `Ctrl+C`;
+nothing is kept. Port 8080 taken? `DEMO_PORT=8090 docker compose -f compose.demo.yaml up --build`.
+
+| | |
+| --- | --- |
+| ![A customer writes in](docs/screenshots/help-page.png) | ![The customer's private link](docs/screenshots/customer-ticket.png) |
+| ![An agent works a ticket](docs/screenshots/agent-ticket.png) | ![Plans and the simulated payment](docs/screenshots/billing.png) |
+
+## How it was made
+
+```bash
+ek new SupportDesk --auth identity --db postgres --email smtp --jobs hangfire --storage s3 \
+  --realtime --tenancy shared --billing plans --agents claude
+```
+
+The first commit is that output, untouched, so `git diff` from it shows everything added for the
+desk. Why each option: [docs/findings.md](docs/findings.md#the-command-and-why). The desk lives in
+`src/SupportDesk.Api/Features/Desk/`, the simulated payments in
+`src/SupportDesk.Api/Features/Billing/SimulatedPayments.cs`, the web app in `web/` and the
+demo-only parts in `src/SupportDesk.Api/Demo/` and `web/src/demo/`. The slim bar on top of the app
+is demo-only; it tells the same story inside the app and can be hidden.
+
+## Develop
+
+The rest of this file is Ekin's own guide to the generated API, kept as it came, with the desk in
+place of Ekin's notes example. Build the web app once with `cd web && npm ci && npm run build`
+(or run `npm run dev` beside the API for hot reload).
+
+### Run it
 
 ```bash
 cp .env.example .env                 # set POSTGRES_PASSWORD
@@ -64,7 +114,7 @@ Outside Development the app needs `DataProtection:Certificate`
 (`bash scripts/dataprotection-certificate.sh`). Security events go to the `SupportDesk.Security` log
 category. All of it: [docs/account-security.md](docs/account-security.md).
 
-To get a confirmed `dev@example.com` user with sample notes, set a password in user secrets before
+To get the sample desks and their agents (`maya@northwind.example` and others), set a password in user secrets before
 the first run: `dotnet user-secrets set DevelopmentSeed:UserPassword "<password>" --project src/SupportDesk.Api`.
 
 
@@ -88,7 +138,7 @@ In production, set `EMAIL_FROM` and the `SMTP_*` values in `.env`. The messages 
 
 Endpoints check permissions; roles grant them. `src/SupportDesk.Api/Features/Auth/Permissions.cs`
 lists both: `admin` can do everything, `auditor` can read everything. Admin endpoints live under
-`/v1/admin`, for example `GET /v1/admin/notes`.
+`/v1/admin`, for example `GET /v1/admin/organizations`.
 The roles are seeded by the migrations. Admins change a user's roles with
 `PUT /v1/admin/users/{id}/roles`; the change applies from the user's next sign-in. To make the first
 admin, add the role in the database:
@@ -108,11 +158,11 @@ creates one, and the response shows the key once:
 
 ```http
 POST /v1/api-keys
-{ "name": "Nightly export", "scopes": ["notes:read"], "expiresInDays": 90 }
+{ "name": "Nightly export", "scopes": ["files:read"], "expiresInDays": 90 }
 ```
 
 Send it as the `X-Api-Key` header. A key acts as its owner but only within its scopes
-(`notes:read`, `notes:write`), and it never reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256
+(`files:read`, `files:write`; the desk itself takes no keys), and it never reaches `/v1/api-keys` or `/v1/admin`. Only a SHA-256
 hash is stored. `POST /v1/api-keys/{id}/rotate` issues a replacement and keeps the old key working
 for `overlapHours` (default 0), and `DELETE /v1/api-keys/{id}` revokes it.
 
@@ -151,7 +201,8 @@ src/SupportDesk.Api/
   Infrastructure/Storage/ private S3-compatible object storage and signed links
   Common/                 shared types: paging, sorting, record metadata, soft delete
   Resources/              messages in English (Messages.resx) and Turkish (Messages.tr.resx)
-  Features/Notes/         the example feature: contracts, endpoints, storage
+  Features/Desk/          the help desk: tickets, messages, attachments, customer links, emails, sample data
+  Demo/                   demo-only: a database per visitor, the inbox, sample sign-in
   Features/Realtime/      SignalR hub, server-sent events and the WebSocket protocol
   Features/Files/         uploads (API, signed links, tus), checks, thumbnails, downloads, cleanup
   Features/Tenancy/       organizations, memberships, invitations, settings and the request's organization
@@ -167,7 +218,7 @@ loadtest/                 k6 load test
 ```
 
 Add a feature as a new folder under `Features/` with its own endpoints, contracts and storage, and
-register it in `Program.cs` the way Notes is.
+register it in `Program.cs` the way the desk is.
 
 ## Ship it
 

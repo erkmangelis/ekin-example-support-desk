@@ -1,5 +1,7 @@
 # Hand-written SQL with Dapper
 
+> **In this app:** no desk query uses Dapper yet. The example below is Ekin's, written for its notes example, which the desk replaced.
+
 EF Core is the default for every query and every write. Reach for [Dapper](https://github.com/DapperLib/Dapper)
 (Apache-2.0) only for a read path you have measured as hot, where EF's generated SQL or its
 materialization costs too much: a large export, a dashboard aggregate, a report with window functions.

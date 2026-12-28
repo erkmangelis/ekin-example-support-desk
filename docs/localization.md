@@ -1,5 +1,7 @@
 # Languages
 
+> **In this app:** the desk's problem texts are in `Resources/Messages.resx` and `Messages.tr.resx`. Examples below that name notes are Ekin's, which the desk replaced.
+
 The API answers in the language the client asks for with `Accept-Language`, from the languages in
 `Localization:Languages` (`en` and `tr`). Anything else gets `Localization:DefaultLanguage` (`en`).
 `Content-Language` on the response says which one it got.

@@ -14,6 +14,9 @@ public sealed partial class CapturedEmails : IEmailTransport
     internal bool Received(string email, string subject) =>
         _messages.Any(message => string.Equals(message.To, email, StringComparison.OrdinalIgnoreCase) && message.Subject == subject);
 
+    internal int CountTo(string email, string subjectStart) =>
+        _messages.Count(message => string.Equals(message.To, email, StringComparison.OrdinalIgnoreCase) && message.Subject.StartsWith(subjectStart, StringComparison.Ordinal));
+
     internal string ConfirmationLinkFor(string email) =>
         new Uri(LinkPattern().Match(LastMessageTo(email).TextBody).Value).PathAndQuery;
 

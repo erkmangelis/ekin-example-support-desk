@@ -132,4 +132,118 @@
   <data name="BreachedPassword" xml:space="preserve">
     <value>Bu parola bir veri sızıntısında yer aldı, bu yüzden saldırganlar önce onu dener. Başka bir parola seçin.</value>
   </data>
+  <data name="DeskNotFoundTitle" xml:space="preserve">
+    <value>Yardım masası bulunamadı</value>
+  </data>
+  <data name="DeskNotFoundDetail" xml:space="preserve">
+    <value>Bu adreste bir yardım masası yok.</value>
+  </data>
+  <data name="TicketNotFoundTitle" xml:space="preserve">
+    <value>Talep bulunamadı</value>
+  </data>
+  <data name="TicketNotFoundDetail" xml:space="preserve">
+    <value>Böyle bir talep yok.</value>
+  </data>
+  <data name="NotADeskTitle" xml:space="preserve">
+    <value>Yardım masası değil</value>
+  </data>
+  <data name="NotADeskDetail" xml:space="preserve">
+    <value>Bu organizasyonun yardım masası yok.</value>
+  </data>
+  <data name="TicketClosedTitle" xml:space="preserve">
+    <value>Talep kapatıldı</value>
+  </data>
+  <data name="TicketClosedDetail" xml:space="preserve">
+    <value>Bu talep kapatıldı. Yardım sayfasından yeni bir talep açın.</value>
+  </data>
+  <data name="TicketLimitDetail" xml:space="preserve">
+    <value>Bu masa bu ay planının {0} talep sınırına ulaştı.</value>
+  </data>
+  <data name="StorageLimitDetail" xml:space="preserve">
+    <value>Bu masa planının {0} MB dosya depolama sınırına ulaştı.</value>
+  </data>
+  <data name="TooManyFilesTitle" xml:space="preserve">
+    <value>Çok fazla dosya</value>
+  </data>
+  <data name="TooManyFilesDetail" xml:space="preserve">
+    <value>Bir mesaja daha az dosya ekleyin.</value>
+  </data>
+  <data name="FileRefusedTitle" xml:space="preserve">
+    <value>Dosya reddedildi</value>
+  </data>
+  <data name="FileRefusedDetail" xml:space="preserve">
+    <value>Bir dosya reddedildi.</value>
+  </data>
+  <data name="AssigneeNotMemberTitle" xml:space="preserve">
+    <value>Ekipte değil</value>
+  </data>
+  <data name="AssigneeNotMemberDetail" xml:space="preserve">
+    <value>Talepler yalnızca bu masanın üyelerine atanabilir.</value>
+  </data>
+  <data name="TicketChangedTitle" xml:space="preserve">
+    <value>Talep değişti</value>
+  </data>
+  <data name="TicketChangedDetail" xml:space="preserve">
+    <value>Biri bu talebi aynı anda değiştirdi. Yeniden yükleyip tekrar deneyin.</value>
+  </data>
+  <data name="SlugTakenTitle" xml:space="preserve">
+    <value>Adres kullanımda</value>
+  </data>
+  <data name="SlugTakenDetail" xml:space="preserve">
+    <value>Bu adresi başka bir masa kullanıyor. Başka bir adres seçin.</value>
+  </data>
+  <data name="FileNotFoundTitle" xml:space="preserve">
+    <value>Dosya bulunamadı</value>
+  </data>
+  <data name="TicketFileNotFoundDetail" xml:space="preserve">
+    <value>Bu talepte böyle bir dosya yok.</value>
+  </data>
+  <data name="DeskNotAllowedTitle" xml:space="preserve">
+    <value>İzin verilmiyor</value>
+  </data>
+  <data name="DeskNotAllowedDetail" xml:space="preserve">
+    <value>Bunu yalnızca sahipler ve yöneticiler değiştirebilir.</value>
+  </data>
+  <data name="OwnersOnlyTitle" xml:space="preserve">
+    <value>Yalnızca sahipler</value>
+  </data>
+  <data name="OwnersOnlyDetail" xml:space="preserve">
+    <value>Organizasyonun ödemesini yalnızca bir sahibi değiştirebilir.</value>
+  </data>
+  <data name="TooManyMembersTitle" xml:space="preserve">
+    <value>Çok fazla üye</value>
+  </data>
+  <data name="TooManyMembersDetail" xml:space="preserve">
+    <value>Bu plan {0} üyeye izin veriyor. Önce üyeleri veya davetleri kaldırın.</value>
+  </data>
+  <data name="NoSubscriptionTitle" xml:space="preserve">
+    <value>Ücretli plan yok</value>
+  </data>
+  <data name="NoSubscriptionDetail" xml:space="preserve">
+    <value>Bu organizasyonun iptal edilecek ücretli planı yok.</value>
+  </data>
+  <data name="CardDeclinedTitle" xml:space="preserve">
+    <value>Kart reddedildi</value>
+  </data>
+  <data name="CardDeclinedDetail" xml:space="preserve">
+    <value>Banka bu kartı reddetti. Başka bir kart deneyin.</value>
+  </data>
+  <data name="TestCardTitle" xml:space="preserve">
+    <value>Test kartı kullanın</value>
+  </data>
+  <data name="TestCardDetail" xml:space="preserve">
+    <value>Bu sahte bir ödemedir: 4242 4242 4242 4242 ile ödeyin ya da reddi görmek için 4000 0000 0000 0002 kullanın.</value>
+  </data>
+  <data name="DemoExpiredTitle" xml:space="preserve">
+    <value>Demonun süresi doldu</value>
+  </data>
+  <data name="DemoExpiredDetail" xml:space="preserve">
+    <value>Demo kopyanızın süresi doldu ya da hiç oluşturulmadı. Yenisi için sayfayı yeniden yükleyin.</value>
+  </data>
+  <data name="DemoFullTitle" xml:space="preserve">
+    <value>Demo dolu</value>
+  </data>
+  <data name="DemoFullDetail" xml:space="preserve">
+    <value>Demo şu anda yoğun. Birkaç dakika sonra tekrar deneyin.</value>
+  </data>
 </root>

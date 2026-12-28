@@ -29,7 +29,7 @@ public sealed class PlanTests
                 options.Plans["pro"].Limits["note"] = 5;
                 break;
             case "negative-limit":
-                options.Plans["pro"].Limits[Meters.Notes] = -1;
+                options.Plans["pro"].Limits[Meters.Tickets] = -1;
                 break;
             default:
                 options.Plans["Pro Plan"] = new PlanOptions { Name = "Pro" };
@@ -68,8 +68,8 @@ public sealed class PlanTests
         DefaultPlan = "free",
         Plans = new(StringComparer.Ordinal)
         {
-            ["free"] = new PlanOptions { Name = "Free", Limits = new(StringComparer.Ordinal) { [Meters.Notes] = 100, [Meters.Members] = 3 } },
-            ["pro"] = new PlanOptions { Name = "Pro", Features = [PlanFeatures.NoteExport], Limits = new(StringComparer.Ordinal) { [Meters.Notes] = 10_000 } },
+            ["free"] = new PlanOptions { Name = "Free", Limits = new(StringComparer.Ordinal) { [Meters.Tickets] = 100, [Meters.Members] = 3 } },
+            ["pro"] = new PlanOptions { Name = "Pro", Features = [PlanFeatures.TicketExport], Limits = new(StringComparer.Ordinal) { [Meters.Tickets] = 10_000 } },
         },
     };
 

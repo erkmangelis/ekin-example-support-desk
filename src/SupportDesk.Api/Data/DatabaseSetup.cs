@@ -18,8 +18,10 @@ internal static class DatabaseSetup
         // Here rather than with the organization endpoints, so the worker's contexts get it too.
         builder.Services.AddScoped<TenantContext>();
         builder.Services.AddScoped<ITenantContext>(services => services.GetRequiredService<TenantContext>());
+        builder.Services.AddScoped<DatabaseRouting>();
         builder.Services.AddDbContext<AppDbContext>((services, options) => options
-            .UseAppDatabase(services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString)
+            .UseAppDatabase(services.GetRequiredService<DatabaseRouting>().ConnectionString
+                ?? services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString)
             .AddInterceptors(services.GetRequiredService<AuditableEntityInterceptor>()));
 
         builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>(tags: [Observability.ReadyTag]);

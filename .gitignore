@@ -10,3 +10,7 @@ backups/
 .idea/
 # Local secrets for docker compose. Copy .env.example to .env and fill it in.
 .env
+
+# The web app builds into the API's wwwroot (see web/).
+web/node_modules/
+src/SupportDesk.Api/wwwroot/

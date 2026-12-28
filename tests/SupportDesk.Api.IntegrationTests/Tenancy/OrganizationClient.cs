@@ -5,11 +5,14 @@ namespace SupportDesk.Api.IntegrationTests.Tenancy;
 /// <summary>Requests made in one organization, by naming it in the organization header.</summary>
 internal static class OrganizationClient
 {
+    /// <summary>A new organization with a help desk, so the desk's endpoints work in it; the caller owns it.</summary>
     public static async Task<OrganizationResponse> CreateOrganizationAsync(this HttpClient client, string? name = null)
     {
-        var response = await client.PostAsJsonAsync("/v1/organizations", new { name = name ?? $"Org {Guid.NewGuid():N}" }, TestContext.Current.CancellationToken);
+        var slug = $"org-{Guid.NewGuid():N}"[..30];
+        var response = await client.PostAsJsonAsync("/v1/desks", new { name = name ?? $"Org {slug}", slug }, TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<OrganizationResponse>(TestContext.Current.CancellationToken))!;
+        var desk = (await response.Content.ReadFromJsonAsync<DeskResponse>(TestContext.Current.CancellationToken))!;
+        return (await client.GetFromJsonAsync<OrganizationResponse>($"/v1/organizations/{desk.OrganizationId}", TestContext.Current.CancellationToken))!;
     }
 
     public static async Task<HttpResponseMessage> SendInAsync(this HttpClient client, Guid organizationId, HttpMethod method, string url, object? body = null)
@@ -41,8 +44,8 @@ internal static class OrganizationClient
     /// <summary>The caller's personal organization, which requests that name none work in.</summary>
     public static async Task<Guid> PersonalOrganizationIdAsync(this HttpClient client)
     {
-        // The first request that needs an organization makes it.
-        (await client.GetAsync("/v1/notes?pageSize=1", TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        // The first request that needs an organization makes it. It is not a desk, so the answer is 404.
+        await client.GetAsync("/v1/desk", TestContext.Current.CancellationToken);
         var organizations = await client.GetFromJsonAsync<OrganizationResponse[]>("/v1/organizations", TestContext.Current.CancellationToken);
         return organizations!.Single(organization => organization.Personal).Id;
     }

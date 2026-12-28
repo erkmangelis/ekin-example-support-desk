@@ -12,10 +12,10 @@ namespace SupportDesk.Api.Features.Billing;
 /// </summary>
 internal static class PlanFeatures
 {
-    /// <summary><c>GET /notes/export</c>.</summary>
-    public const string NoteExport = "note-export";
+    /// <summary><c>GET /tickets/export</c>: the desk's tickets as CSV.</summary>
+    public const string TicketExport = "ticket-export";
 
-    public static readonly string[] All = [NoteExport];
+    public static readonly string[] All = [TicketExport];
 }
 
 /// <summary>
@@ -24,16 +24,19 @@ internal static class PlanFeatures
 /// </summary>
 internal static class Meters
 {
-    /// <summary>Notes created in a calendar month (UTC), imports included. Deleting a note does not give it back.</summary>
-    public const string Notes = "notes";
+    /// <summary>Tickets opened in a calendar month (UTC).</summary>
+    public const string Tickets = "tickets";
 
     /// <summary>Members at once, pending invitations included.</summary>
     public const string Members = "members";
 
-    public static readonly string[] All = [Notes, Members];
+    /// <summary>Bytes of files kept at once, on every ticket.</summary>
+    public const string Storage = "storage";
+
+    public static readonly string[] All = [Tickets, Members, Storage];
 
     /// <summary>Meters counted per calendar month in <see cref="UsageCounter"/>. The others are counted from the data itself.</summary>
-    public static readonly string[] Monthly = [Notes];
+    public static readonly string[] Monthly = [Tickets];
 }
 
 /// <summary>Plans and billing, bound from the <c>Billing</c> section.</summary>
@@ -44,6 +47,11 @@ internal sealed partial class BillingOptions
     /// <summary>The plan of every organization that has no subscription, or whose subscription ended.</summary>
     [Required]
     public string DefaultPlan { get; set; } = "free";
+
+    /// <summary>The currency of <see cref="PlanOptions.PricePerSeat"/>, as an ISO 4217 code.</summary>
+    [Required]
+    [StringLength(3, MinimumLength = 3)]
+    public string Currency { get; set; } = "USD";
 
     /// <summary>The plans, by id. Ids are lower case letters, digits and dashes, and are stored with each subscription: never rename one in use.</summary>
     public Dictionary<string, PlanOptions> Plans { get; set; } = new(StringComparer.Ordinal);
@@ -98,6 +106,10 @@ internal sealed class PlanOptions
     /// <summary>Names from <see cref="PlanFeatures"/>.</summary>
     public string[] Features { get; set; } = [];
 
+    /// <summary>The monthly price of one agent seat, in <see cref="BillingOptions.Currency"/>; 0 for a free plan.</summary>
+    [Range(0, 100_000)]
+    public decimal PricePerSeat { get; set; }
+
     /// <summary>Limits by name from <see cref="Meters"/>. A meter left out has no limit.</summary>
     public Dictionary<string, long> Limits { get; set; } = new(StringComparer.Ordinal);
 }
@@ -108,7 +120,8 @@ internal sealed class PlanOptions
 /// <param name="Features">What it includes, from <see cref="PlanFeatures"/>.</param>
 /// <param name="Limits">How much of each meter it allows; a meter left out has no limit.</param>
 /// <param name="Purchasable">Whether an organization can subscribe to it through checkout.</param>
-internal sealed record Plan(string Id, string Name, IReadOnlyList<string> Features, IReadOnlyDictionary<string, long> Limits, bool Purchasable)
+/// <param name="PricePerSeat">The monthly price of one agent seat; 0 for a free plan.</param>
+internal sealed record Plan(string Id, string Name, IReadOnlyList<string> Features, IReadOnlyDictionary<string, long> Limits, bool Purchasable, decimal PricePerSeat = 0)
 {
     public bool Includes(string feature) => Features.Contains(feature, StringComparer.Ordinal);
 
@@ -122,9 +135,12 @@ internal sealed class PlanCatalog(IOptionsMonitor<BillingOptions> options)
 
     public Plan Default => Find(options.CurrentValue.DefaultPlan)!;
 
+    public string Currency => options.CurrentValue.Currency;
+
     public Plan? Find(string? id) =>
         id is not null && options.CurrentValue.Plans.TryGetValue(id, out var plan) ? ToPlan(id, plan) : null;
 
     private static Plan ToPlan(string id, PlanOptions plan) =>
-        new(id, plan.Name, plan.Features, plan.Limits, Purchasable: false);
+        // Bought through the simulated provider (Features/Billing/SimulatedPayments.cs) when it has a price.
+        new(id, plan.Name, plan.Features, plan.Limits, Purchasable: plan.PricePerSeat > 0, plan.PricePerSeat);
 }

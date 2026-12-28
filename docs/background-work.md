@@ -1,5 +1,7 @@
 # Background work
 
+> **In this app:** the jobs are `SendTicketEmailJob` (each email once, keyed by its id), `AutoCloseTicketsJob` (closes tickets solved 7 days ago, hourly), `DeliverSimulatedEventJob` and `RenewSimulatedSubscriptionsJob`. The examples below are Ekin's, written for its notes example, which the desk replaced.
+
 ## Repeating work inside the app
 
 For small housekeeping that every instance may do on its own, derive from `ScopedBackgroundLoop`
