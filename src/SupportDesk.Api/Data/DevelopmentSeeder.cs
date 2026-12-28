@@ -1,23 +1,15 @@
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-
 namespace SupportDesk.Api.Data;
 
-/// <summary>Sample data for local development. Never runs outside the Development environment.</summary>
+/// <summary>Sample data for local development: the two sample desks in <see cref="SampleData"/>. Never runs outside the Development environment.</summary>
 internal sealed partial class DevelopmentSeeder(
     AppDbContext db,
-    UserManager<AppUser> users,
-    OrganizationDirectory organizations,
-    TenantContext tenant,
+    IServiceScopeFactory scopes,
     IConfiguration configuration,
-    TimeProvider time,
     ILogger<DevelopmentSeeder> logger)
 {
-    public const string UserEmail = "dev@example.com";
-
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
-        if (await db.Notes.IgnoreQueryFilters([SoftDelete.Filter, TenantFilter.Name]).AnyAsync(cancellationToken))
+        if (await SampleData.ExistsAsync(db, cancellationToken))
         {
             return;
         }
@@ -30,41 +22,9 @@ internal sealed partial class DevelopmentSeeder(
             return;
         }
 
-        var user = await users.FindByEmailAsync(UserEmail);
-        if (user is null)
-        {
-            user = new AppUser { UserName = UserEmail, Email = UserEmail, EmailConfirmed = true };
-            var created = await users.CreateAsync(user, password);
-            if (!created.Succeeded)
-            {
-                throw new InvalidOperationException(
-                    $"Could not create the development user: {string.Join("; ", created.Errors.Select(error => error.Description))}");
-            }
-
-            await users.AddToRoleAsync(user, Roles.Admin);
-        }
-
-        var ownerId = user.Id;
-        // The notes go to the user's personal organization, the one a request that names none uses.
-        tenant.Enter((await organizations.PersonalMembershipAsync(ownerId, cancellationToken)).OrganizationId);
-        var now = time.GetUtcNow();
-        string[] titles = ["Welcome", "Try the API reference at /scalar", "Delete this seed data when you start"];
-        for (var i = 0; i < titles.Length; i++)
-        {
-            var createdAt = now.AddMinutes(-i);
-            db.Notes.Add(new Note
-            {
-                Id = Guid.CreateVersion7(createdAt),
-                OwnerId = ownerId,
-                Title = titles[i],
-                Content = "Development seed data.",
-                CreatedAt = createdAt,
-            });
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
+        await SampleData.SeedAsync(scopes.CreateAsyncScope, password, cancellationToken);
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Development seed skipped: set DevelopmentSeed:UserPassword in user secrets to create " + UserEmail + " with sample notes.")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Development seed skipped: set DevelopmentSeed:UserPassword in user secrets to create the sample desks and " + SampleData.OwnerEmail + ".")]
     private static partial void LogSeedSkipped(ILogger logger);
 }

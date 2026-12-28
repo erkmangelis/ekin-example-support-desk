@@ -141,4 +141,118 @@
   <data name="BreachedPassword" xml:space="preserve">
     <value>This password has appeared in a data breach, so attackers try it first. Choose another one.</value>
   </data>
+  <data name="DeskNotFoundTitle" xml:space="preserve">
+    <value>Help desk not found</value>
+  </data>
+  <data name="DeskNotFoundDetail" xml:space="preserve">
+    <value>There is no help desk at this address.</value>
+  </data>
+  <data name="TicketNotFoundTitle" xml:space="preserve">
+    <value>Ticket not found</value>
+  </data>
+  <data name="TicketNotFoundDetail" xml:space="preserve">
+    <value>There is no such ticket.</value>
+  </data>
+  <data name="NotADeskTitle" xml:space="preserve">
+    <value>Not a help desk</value>
+  </data>
+  <data name="NotADeskDetail" xml:space="preserve">
+    <value>This organization has no help desk.</value>
+  </data>
+  <data name="TicketClosedTitle" xml:space="preserve">
+    <value>Ticket closed</value>
+  </data>
+  <data name="TicketClosedDetail" xml:space="preserve">
+    <value>This request is closed. Open a new one from the help page.</value>
+  </data>
+  <data name="TicketLimitDetail" xml:space="preserve">
+    <value>This desk reached its plan's limit of {0} tickets this month.</value>
+  </data>
+  <data name="StorageLimitDetail" xml:space="preserve">
+    <value>This desk reached its plan's file storage limit of {0} MB.</value>
+  </data>
+  <data name="TooManyFilesTitle" xml:space="preserve">
+    <value>Too many files</value>
+  </data>
+  <data name="TooManyFilesDetail" xml:space="preserve">
+    <value>Attach fewer files to one message.</value>
+  </data>
+  <data name="FileRefusedTitle" xml:space="preserve">
+    <value>File refused</value>
+  </data>
+  <data name="FileRefusedDetail" xml:space="preserve">
+    <value>A file was refused.</value>
+  </data>
+  <data name="AssigneeNotMemberTitle" xml:space="preserve">
+    <value>Not on the team</value>
+  </data>
+  <data name="AssigneeNotMemberDetail" xml:space="preserve">
+    <value>Tickets can only be assigned to members of this desk.</value>
+  </data>
+  <data name="TicketChangedTitle" xml:space="preserve">
+    <value>Ticket changed</value>
+  </data>
+  <data name="TicketChangedDetail" xml:space="preserve">
+    <value>Someone changed this ticket at the same time. Reload it and try again.</value>
+  </data>
+  <data name="SlugTakenTitle" xml:space="preserve">
+    <value>Address taken</value>
+  </data>
+  <data name="SlugTakenDetail" xml:space="preserve">
+    <value>Another desk already uses this address. Pick another.</value>
+  </data>
+  <data name="FileNotFoundTitle" xml:space="preserve">
+    <value>File not found</value>
+  </data>
+  <data name="TicketFileNotFoundDetail" xml:space="preserve">
+    <value>There is no such file on this ticket.</value>
+  </data>
+  <data name="DeskNotAllowedTitle" xml:space="preserve">
+    <value>Not allowed</value>
+  </data>
+  <data name="DeskNotAllowedDetail" xml:space="preserve">
+    <value>Only owners and admins can change this.</value>
+  </data>
+  <data name="OwnersOnlyTitle" xml:space="preserve">
+    <value>Owners only</value>
+  </data>
+  <data name="OwnersOnlyDetail" xml:space="preserve">
+    <value>Only an owner of the organization can change what it pays.</value>
+  </data>
+  <data name="TooManyMembersTitle" xml:space="preserve">
+    <value>Too many members</value>
+  </data>
+  <data name="TooManyMembersDetail" xml:space="preserve">
+    <value>This plan allows {0} members. Remove members or invitations first.</value>
+  </data>
+  <data name="NoSubscriptionTitle" xml:space="preserve">
+    <value>No paid plan</value>
+  </data>
+  <data name="NoSubscriptionDetail" xml:space="preserve">
+    <value>This organization has no paid plan to cancel.</value>
+  </data>
+  <data name="CardDeclinedTitle" xml:space="preserve">
+    <value>Card declined</value>
+  </data>
+  <data name="CardDeclinedDetail" xml:space="preserve">
+    <value>The bank declined this card. Try another card.</value>
+  </data>
+  <data name="TestCardTitle" xml:space="preserve">
+    <value>Use a test card</value>
+  </data>
+  <data name="TestCardDetail" xml:space="preserve">
+    <value>This is a simulated payment: pay with 4242 4242 4242 4242, or 4000 0000 0000 0002 to see a decline.</value>
+  </data>
+  <data name="DemoExpiredTitle" xml:space="preserve">
+    <value>Demo expired</value>
+  </data>
+  <data name="DemoExpiredDetail" xml:space="preserve">
+    <value>Your copy of the demo has expired or was never made. Reload to get a fresh one.</value>
+  </data>
+  <data name="DemoFullTitle" xml:space="preserve">
+    <value>Demo full</value>
+  </data>
+  <data name="DemoFullDetail" xml:space="preserve">
+    <value>The demo is busy right now. Try again in a few minutes.</value>
+  </data>
 </root>

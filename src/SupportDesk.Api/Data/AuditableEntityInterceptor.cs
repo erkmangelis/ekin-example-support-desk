@@ -151,7 +151,8 @@ internal sealed class AuditableEntityInterceptor(TimeProvider time, ICurrentActo
         foreach (var property in entry.Properties)
         {
             var metadata = property.Metadata;
-            if (_unaudited.Contains(metadata.Name) || metadata.IsConcurrencyToken || metadata.IsShadowProperty())
+            if (_unaudited.Contains(metadata.Name) || metadata.IsConcurrencyToken || metadata.IsShadowProperty()
+                || metadata.PropertyInfo?.IsDefined(typeof(NotAuditedAttribute), inherit: true) == true)
             {
                 continue;
             }
@@ -180,3 +181,10 @@ internal interface ITenantDbContext
     /// <summary>The organization the context reads and writes for, or null when none was named.</summary>
     Guid? OrganizationId { get; }
 }
+
+/// <summary>
+/// Keeps a property out of the audit history: a secret, or a copy of one, that must not sit in a
+/// table that admins and auditors read. The rest of the change is still recorded.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+internal sealed class NotAuditedAttribute : Attribute;

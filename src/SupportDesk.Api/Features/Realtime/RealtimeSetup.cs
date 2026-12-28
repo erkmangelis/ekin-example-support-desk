@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace SupportDesk.Api.Features.Realtime;
@@ -33,6 +34,7 @@ internal static class RealtimeSetup
             hub.ClientTimeoutInterval = TimeSpan.FromSeconds(options.KeepAliveSeconds * 2);
             hub.MaximumReceiveMessageSize = options.MaxMessageBytes;
         });
+        services.TryAddSingleton<RealtimeAudience>();
         services.AddSingleton<RealtimeConnections>();
         services.AddSingleton<RealtimePublisher>();
         services.AddSingleton<IRealtimePublisher>(provider => provider.GetRequiredService<RealtimePublisher>());

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using SupportDesk.Api.IntegrationTests.Desk;
 
 namespace SupportDesk.Api.IntegrationTests.Billing;
 
@@ -10,7 +11,7 @@ public sealed class BillingTests(ApiFactory api)
     /// <summary>The default plan in tests: everything, no limits, so other tests never meet a plan.</summary>
     public const string UnlimitedPlan = "unlimited";
 
-    /// <summary>No features, two notes a month, two seats.</summary>
+    /// <summary>No features, two tickets a month, two seats.</summary>
     public const string TinyPlan = "tiny";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -22,8 +23,8 @@ public sealed class BillingTests(ApiFactory api)
 
         var plans = await anonymous.GetFromJsonAsync<PlanResponse[]>("/v1/billing/plans", Token);
 
-        Assert.Contains(plans!, plan => plan.Id == TinyPlan && plan.Limits[Meters.Notes] == 2);
-        Assert.Contains(plans!, plan => plan.Id == UnlimitedPlan && plan.Features.Contains(PlanFeatures.NoteExport));
+        Assert.Contains(plans!, plan => plan.Id == TinyPlan && plan.Limits[Meters.Tickets] == 2);
+        Assert.Contains(plans!, plan => plan.Id == UnlimitedPlan && plan.Features.Contains(PlanFeatures.TicketExport));
     }
 
     [Fact]
@@ -38,7 +39,7 @@ public sealed class BillingTests(ApiFactory api)
         Assert.Equal("active", billing.Status);
         Assert.Null(billing.Provider);
         Assert.Equal(1, billing.Usage.Single(usage => usage.Meter == Meters.Members).Used);
-        Assert.Equal(0, billing.Usage.Single(usage => usage.Meter == Meters.Notes).Used);
+        Assert.Equal(0, billing.Usage.Single(usage => usage.Meter == Meters.Tickets).Used);
         alice.Client.Dispose();
     }
 
@@ -62,20 +63,20 @@ public sealed class BillingTests(ApiFactory api)
     }
 
     [Fact]
-    public async Task A_plans_monthly_note_limit_refuses_the_next_note_with_402()
+    public async Task A_plans_monthly_ticket_limit_refuses_the_next_ticket_with_402()
     {
         var alice = await TestUsers.SignInNewUserAsync(api);
-        var organization = await OnPlanAsync(alice, TinyPlan);
+        var desk = await DeskOnPlanAsync(alice, TinyPlan);
 
-        var first = await alice.Client.PostInAsync(organization, "/v1/notes", new { title = $"One {Guid.NewGuid():N}" });
-        var second = await alice.Client.PostInAsync(organization, "/v1/notes", new { title = $"Two {Guid.NewGuid():N}" });
-        var third = await alice.Client.PostInAsync(organization, "/v1/notes", new { title = $"Three {Guid.NewGuid():N}" });
+        var first = await OpenAsync(desk);
+        var second = await OpenAsync(desk);
+        var third = await OpenAsync(desk);
 
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
         Assert.Equal(HttpStatusCode.Created, second.StatusCode);
         Assert.Equal(HttpStatusCode.PaymentRequired, third.StatusCode);
         var problem = await third.Content.ReadFromJsonAsync<JsonElement>(Token);
-        Assert.Equal(Meters.Notes, problem.GetProperty("meter").GetString());
+        Assert.Equal(Meters.Tickets, problem.GetProperty("meter").GetString());
         Assert.Equal(2, problem.GetProperty("limit").GetInt64());
         alice.Client.Dispose();
     }
@@ -84,18 +85,18 @@ public sealed class BillingTests(ApiFactory api)
     public async Task Each_organization_counts_its_own_usage()
     {
         var alice = await TestUsers.SignInNewUserAsync(api);
-        var full = await OnPlanAsync(alice, TinyPlan);
-        var other = await OnPlanAsync(alice, TinyPlan);
+        var full = await DeskOnPlanAsync(alice, TinyPlan);
+        var other = await DeskOnPlanAsync(alice, TinyPlan);
         for (var index = 0; index < 2; index++)
         {
-            (await alice.Client.PostInAsync(full, "/v1/notes", new { title = $"Note {Guid.NewGuid():N}" })).EnsureSuccessStatusCode();
+            (await OpenAsync(full)).EnsureSuccessStatusCode();
         }
 
-        var inOther = await alice.Client.PostInAsync(other, "/v1/notes", new { title = $"Note {Guid.NewGuid():N}" });
-        var billing = await alice.Client.GetFromJsonAsync<BillingResponse>($"/v1/organizations/{other}/billing", Token);
+        var inOther = await OpenAsync(other);
+        var billing = await alice.Client.GetFromJsonAsync<BillingResponse>($"/v1/organizations/{other.Id}/billing", Token);
 
         Assert.Equal(HttpStatusCode.Created, inOther.StatusCode);
-        Assert.Equal(1, billing!.Usage.Single(usage => usage.Meter == Meters.Notes).Used);
+        Assert.Equal(1, billing!.Usage.Single(usage => usage.Meter == Meters.Tickets).Used);
         alice.Client.Dispose();
     }
 
@@ -103,10 +104,9 @@ public sealed class BillingTests(ApiFactory api)
     public async Task Requests_at_once_cannot_take_more_than_the_limit()
     {
         var alice = await TestUsers.SignInNewUserAsync(api);
-        var organization = await OnPlanAsync(alice, TinyPlan);
+        var desk = await DeskOnPlanAsync(alice, TinyPlan);
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ =>
-            alice.Client.PostInAsync(organization, "/v1/notes", new { title = $"Race {Guid.NewGuid():N}" })));
+        var responses = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => OpenAsync(desk)));
 
         Assert.Equal(2, responses.Count(response => response.StatusCode == HttpStatusCode.Created));
         Assert.Equal(4, responses.Count(response => response.StatusCode == HttpStatusCode.PaymentRequired));
@@ -114,17 +114,17 @@ public sealed class BillingTests(ApiFactory api)
     }
 
     [Fact]
-    public async Task A_note_that_is_not_created_is_not_counted()
+    public async Task A_ticket_that_is_not_opened_is_not_counted()
     {
         var alice = await TestUsers.SignInNewUserAsync(api);
-        var organization = await OnPlanAsync(alice, TinyPlan);
-        var title = $"Same {Guid.NewGuid():N}";
-        (await alice.Client.PostInAsync(organization, "/v1/notes", new { title })).EnsureSuccessStatusCode();
+        var desk = await DeskOnPlanAsync(alice, TinyPlan);
+        (await OpenAsync(desk)).EnsureSuccessStatusCode();
 
-        var duplicate = await alice.Client.PostInAsync(organization, "/v1/notes", new { title });
-        var next = await alice.Client.PostInAsync(organization, "/v1/notes", new { title = $"Other {Guid.NewGuid():N}" });
+        // A refused file stops the ticket, and gives its place in the month back.
+        var refused = await OpenAsync(desk, ("virus.exe", TestFiles.Executable()));
+        var next = await OpenAsync(desk);
 
-        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
         Assert.Equal(HttpStatusCode.Created, next.StatusCode);
         alice.Client.Dispose();
     }
@@ -133,14 +133,14 @@ public sealed class BillingTests(ApiFactory api)
     public async Task A_feature_outside_the_plan_answers_402()
     {
         var alice = await TestUsers.SignInNewUserAsync(api);
-        var tiny = await OnPlanAsync(alice, TinyPlan);
+        var tiny = await DeskOnPlanAsync(alice, TinyPlan);
         var unlimited = (await alice.Client.CreateOrganizationAsync()).Id;
 
-        var refused = await alice.Client.GetInAsync(tiny, "/v1/notes/export");
-        var allowed = await alice.Client.GetInAsync(unlimited, "/v1/notes/export");
+        var refused = await alice.Client.GetInAsync(tiny.Id, "/v1/tickets/export");
+        var allowed = await alice.Client.GetInAsync(unlimited, "/v1/tickets/export");
 
         Assert.Equal(HttpStatusCode.PaymentRequired, refused.StatusCode);
-        Assert.Equal(PlanFeatures.NoteExport, (await refused.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("feature").GetString());
+        Assert.Equal(PlanFeatures.TicketExport, (await refused.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("feature").GetString());
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
         alice.Client.Dispose();
     }
@@ -207,6 +207,26 @@ public sealed class BillingTests(ApiFactory api)
         var organization = (await owner.Client.CreateOrganizationAsync()).Id;
         await AssignAsync(organization, plan);
         return organization;
+    }
+
+    /// <summary>A new desk of <paramref name="owner"/>'s, put on <paramref name="plan"/> by an admin. The owner's client keeps its own headers.</summary>
+    internal async Task<TestDesk> DeskOnPlanAsync(TestUser owner, string plan)
+    {
+        var slug = $"plan-{Guid.NewGuid():N}"[..30];
+        var created = await owner.Client.PostAsJsonAsync("/v1/desks", new { name = "Desk on a plan", slug }, Token);
+        created.EnsureSuccessStatusCode();
+        var id = (await created.Content.ReadFromJsonAsync<DeskResponse>(Token))!.OrganizationId;
+        await AssignAsync(id, plan);
+        return new TestDesk(id, slug, owner.Client);
+    }
+
+    private async Task<HttpResponseMessage> OpenAsync(TestDesk desk, params (string Name, byte[] Content)[] files)
+    {
+        using var customer = api.CreateClient();
+        return await customer.OpenTicketRawAsync(
+            desk.Slug,
+            [("name", "Casey"), ("email", $"casey-{Guid.NewGuid():N}@example.com"), ("subject", $"Help {Guid.NewGuid():N}"), ("message", "Hello")],
+            files);
     }
 
     private async Task AssignAsync(Guid organization, string plan)

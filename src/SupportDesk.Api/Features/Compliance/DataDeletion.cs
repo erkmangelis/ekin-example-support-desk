@@ -35,7 +35,7 @@ internal interface IAccountData
 /// (<see cref="ComplianceOptions.DeletionGraceDays"/>); <see cref="ComplianceLoop"/> erases what is due.
 /// Erasing is safe to repeat, so an instance that stops halfway, or two instances at once, leave
 /// nothing behind. What stays is pseudonymous: audit entries name user ids of accounts that no longer
-/// exist, and notes an account wrote in a shared organization belong to the organization.
+/// exist, and tickets an agent worked on in a shared organization belong to the organization.
 /// See docs/compliance.md.
 /// </summary>
 internal sealed partial class DataDeletion(

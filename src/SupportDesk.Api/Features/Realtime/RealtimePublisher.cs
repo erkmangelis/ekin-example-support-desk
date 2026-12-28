@@ -23,7 +23,7 @@ internal interface IRealtimePublisher
 /// <see cref="RealtimeConnections"/>. Connections live in this process: with more than one instance,
 /// a client only hears what its own instance publishes (see docs/realtime.md for a backplane).
 /// </summary>
-internal sealed class RealtimePublisher(IHubContext<RealtimeHub> hub, RealtimeConnections connections, TimeProvider time)
+internal sealed class RealtimePublisher(IHubContext<RealtimeHub> hub, RealtimeConnections connections, RealtimeAudience audience, TimeProvider time)
     : IRealtimePublisher, IAppEventSink
 {
     public Task PublishAsync(string? userId, string type, object data, CancellationToken cancellationToken) =>
@@ -36,13 +36,22 @@ internal sealed class RealtimePublisher(IHubContext<RealtimeHub> hub, RealtimeCo
     {
         var message = new RealtimeMessage(Guid.CreateVersion7(occurredAt).ToString(), type, occurredAt, data);
         connections.Publish(userId, message);
-        var clients = userId is null ? hub.Clients.All : hub.Clients.User(userId);
+        var clients = userId is null ? hub.Clients.All : hub.Clients.User(audience.Key(userId)!);
         await clients.SendAsync(RealtimeHub.EventMethod, message, cancellationToken);
     }
 }
 
+/// <summary>
+/// Who a user id reaches. One user id is one audience, which is all a real deployment needs; the demo
+/// replaces it, because every visitor's copy of the sample data has the same user ids.
+/// </summary>
+internal class RealtimeAudience
+{
+    public virtual string? Key(string? userId) => userId;
+}
+
 /// <summary>The server-sent event and WebSocket connections open in this process, each with its own bounded queue.</summary>
-internal sealed class RealtimeConnections(IOptions<RealtimeOptions> options)
+internal sealed class RealtimeConnections(IOptions<RealtimeOptions> options, RealtimeAudience audience)
 {
     private readonly ConcurrentDictionary<Guid, Subscription> _subscriptions = new();
 
@@ -51,13 +60,14 @@ internal sealed class RealtimeConnections(IOptions<RealtimeOptions> options)
     /// <summary>Starts queueing messages for <paramref name="userId"/> (or for everyone's, when null). Dispose it when the connection ends.</summary>
     public Subscription Subscribe(string? userId)
     {
-        var subscription = new Subscription(this, userId, options.Value.MaxQueuedMessages);
+        var subscription = new Subscription(this, audience.Key(userId), options.Value.MaxQueuedMessages);
         _subscriptions[subscription.Id] = subscription;
         return subscription;
     }
 
     public void Publish(string? userId, RealtimeMessage message)
     {
+        userId = audience.Key(userId);
         foreach (var subscription in _subscriptions.Values)
         {
             if (userId is null || subscription.UserId == userId)

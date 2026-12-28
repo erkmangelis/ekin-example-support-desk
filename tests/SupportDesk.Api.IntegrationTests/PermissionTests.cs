@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using SupportDesk.Api.IntegrationTests.Desk;
 
 namespace SupportDesk.Api.IntegrationTests;
 
@@ -11,7 +12,7 @@ public sealed class PermissionTests(ApiFactory api)
     {
         using var anonymous = api.CreateClient();
 
-        var response = await anonymous.GetAsync("/v1/admin/notes", TestContext.Current.CancellationToken);
+        var response = await anonymous.GetAsync("/v1/admin/organizations", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -21,23 +22,23 @@ public sealed class PermissionTests(ApiFactory api)
     {
         var member = await TestUsers.SignInNewUserAsync(api);
 
-        var response = await member.Client.GetAsync("/v1/admin/notes", TestContext.Current.CancellationToken);
+        var response = await member.Client.GetAsync("/v1/admin/organizations", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         member.Client.Dispose();
     }
 
     [Fact]
-    public async Task An_auditor_reads_everyones_notes()
+    public async Task An_auditor_reads_every_organization()
     {
         var author = await TestUsers.SignInNewUserAsync(api);
         var title = $"Seen by audit {Guid.NewGuid():N}";
-        await author.Client.PostAsJsonAsync("/v1/notes", new { title }, TestContext.Current.CancellationToken);
+        await author.Client.CreateDeskAsync(title);
         var auditor = await TestUsers.SignInNewUserAsync(api, Roles.Auditor);
 
-        var page = await auditor.Client.GetFromJsonAsync<PagedResult<AdminNoteResponse>>("/v1/admin/notes?pageSize=100", TestContext.Current.CancellationToken);
+        var page = await auditor.Client.GetFromJsonAsync<PagedResult<OrganizationSummary>>("/v1/admin/organizations?pageSize=100", TestContext.Current.CancellationToken);
 
-        Assert.Contains(page!.Items, note => note.Title == title);
+        Assert.Contains(page!.Items, organization => organization.Name == title);
         author.Client.Dispose();
         auditor.Client.Dispose();
     }
@@ -69,7 +70,7 @@ public sealed class PermissionTests(ApiFactory api)
         client.DefaultRequestHeaders.Authorization = new("Bearer", tokens.AccessToken);
 
         Assert.Equal(HttpStatusCode.OK, granted.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/v1/admin/notes", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/v1/admin/organizations", TestContext.Current.CancellationToken)).StatusCode);
         admin.Client.Dispose();
         member.Client.Dispose();
     }

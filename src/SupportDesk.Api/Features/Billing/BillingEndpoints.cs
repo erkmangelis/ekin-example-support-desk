@@ -19,7 +19,9 @@ public sealed record AssignPlanRequest
 /// <param name="Features">What it includes.</param>
 /// <param name="Limits">How much of each meter it allows; a meter left out has no limit.</param>
 /// <param name="Purchasable">Whether an organization can subscribe to it through checkout.</param>
-public sealed record PlanResponse(string Id, string Name, IReadOnlyList<string> Features, IReadOnlyDictionary<string, long> Limits, bool Purchasable);
+/// <param name="PricePerSeat">The monthly price of one agent seat; 0 for a free plan.</param>
+/// <param name="Currency">The ISO 4217 currency of the price.</param>
+public sealed record PlanResponse(string Id, string Name, IReadOnlyList<string> Features, IReadOnlyDictionary<string, long> Limits, bool Purchasable, decimal PricePerSeat, string Currency);
 
 /// <param name="Meter">What is counted.</param>
 /// <param name="Used">How much is used: this month for a monthly meter, right now otherwise.</param>
@@ -53,6 +55,7 @@ internal static class BillingEndpoints
         services.AddSingleton<IValidateOptions<BillingOptions>, BillingOptionsValidator>();
         ModuleDatabase.Add<BillingDbContext>(services, BillingDbContext.HistoryTable);
         services.AddSingleton<PlanCatalog>();
+        services.AddSimulatedPayments();
         services.AddScoped<Entitlements>();
         return builder;
     }
@@ -65,6 +68,8 @@ internal static class BillingEndpoints
 
         var organization = routes.MapGroup("/organizations/{id:guid}/billing").WithTags("Billing").RequireAuthorization();
         organization.MapGet("/", GetAsync).WithName("GetBilling").WithSummary("Get an organization's plan, subscription and usage");
+        organization.MapSimulatedCheckoutEndpoints();
+        billing.MapSimulatedProviderEndpoints();
 
         return routes;
     }
@@ -93,7 +98,7 @@ internal static class BillingEndpoints
         + await db.Invitations.LongCountAsync(invitation => invitation.OrganizationId == organizationId && invitation.AcceptedAt == null && invitation.ExpiresAt > now, cancellationToken);
 
     private static Ok<PlanResponse[]> ListPlans(PlanCatalog plans) =>
-        TypedResults.Ok(plans.All.Select(ToResponse).ToArray());
+        TypedResults.Ok(plans.All.Select(plan => ToResponse(plan, plans.Currency)).ToArray());
 
     private static async Task<Results<Ok<BillingResponse>, NotFound>> GetAsync(
         Guid id,
@@ -201,11 +206,12 @@ internal static class BillingEndpoints
         var plan = Entitlements.EffectivePlan(subscription, plans);
         var monthly = await entitlements.MonthlyUsageAsync(id, cancellationToken);
         var seats = await SeatsUsedAsync(db, id, time.GetUtcNow(), cancellationToken);
+        var storage = await StorageUsedAsync(db, id, cancellationToken);
         var usage = Meters.All.Select(meter => Meters.Monthly.Contains(meter, StringComparer.Ordinal)
             ? new UsageResponse(meter, monthly.GetValueOrDefault(meter), plan.LimitFor(meter), Monthly: true)
-            : new UsageResponse(meter, seats, plan.LimitFor(meter), Monthly: false));
+            : new UsageResponse(meter, meter == Meters.Storage ? storage : seats, plan.LimitFor(meter), Monthly: false));
         return new BillingResponse(
-            ToResponse(plan),
+            ToResponse(plan, plans.Currency),
             subscription is null ? "active" : StatusName(subscription.Status),
             subscription?.Provider,
             subscription?.CurrentPeriodEnd,
@@ -213,7 +219,14 @@ internal static class BillingEndpoints
             [.. usage]);
     }
 
-    private static PlanResponse ToResponse(Plan plan) => new(plan.Id, plan.Name, plan.Features, plan.Limits, plan.Purchasable);
+    /// <summary>Bytes of available files the organization keeps, counted against <see cref="Meters.Storage"/>.</summary>
+    public static Task<long> StorageUsedAsync(AppDbContext db, Guid organizationId, CancellationToken cancellationToken) =>
+        db.Files.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(file => file.OrganizationId == organizationId && file.Status == FileStatus.Available)
+            .SumAsync(file => file.Size, cancellationToken);
+
+    public static PlanResponse ToResponse(Plan plan, string currency) =>
+        new(plan.Id, plan.Name, plan.Features, plan.Limits, plan.Purchasable, plan.PricePerSeat, currency);
 
     private static string StatusName(SubscriptionStatus status) => status switch
     {

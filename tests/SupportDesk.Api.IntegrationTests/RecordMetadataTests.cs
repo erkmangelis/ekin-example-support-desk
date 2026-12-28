@@ -1,28 +1,29 @@
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SupportDesk.Api.IntegrationTests.Desk;
 
 namespace SupportDesk.Api.IntegrationTests;
 
 public sealed class RecordMetadataTests(ApiFactory api)
 {
     [Fact]
-    public async Task Saves_record_who_created_and_who_last_changed_a_note()
+    public async Task Saves_record_who_created_and_who_last_changed_an_organization()
     {
         var user = await TestUsers.SignInNewUserAsync(api);
-        var created = await user.Client.PostAsJsonAsync("/v1/notes", new { title = $"Note {Guid.NewGuid():N}" }, TestContext.Current.CancellationToken);
-        var note = (await created.Content.ReadFromJsonAsync<NoteResponse>(TestContext.Current.CancellationToken))!;
-        await user.Client.PutAsJsonAsync($"/v1/notes/{note.Id}", new { title = note.Title, content = "Changed" }, TestContext.Current.CancellationToken);
+        var desk = await user.Client.CreateDeskAsync();
+        (await user.Client.PutAsJsonAsync($"/v1/organizations/{desk.Id}", new { name = $"Renamed {Guid.NewGuid():N}" }, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
         await using var scope = api.Services.CreateAsyncScope();
-        var stored = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Notes
-            // This scope names no organization, so the tenant filter goes.
-            .IgnoreQueryFilters([TenantFilter.Name])
+        var userId = (await scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>().FindByEmailAsync(user.Email))!.Id;
+        var stored = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations
             .AsNoTracking()
-            .SingleAsync(row => row.Id == note.Id, TestContext.Current.CancellationToken);
+            .SingleAsync(row => row.Id == desk.Id, TestContext.Current.CancellationToken);
 
-        Assert.Equal(stored.OwnerId, stored.CreatedBy);
-        Assert.Equal(stored.OwnerId, stored.UpdatedBy);
+        Assert.Equal(userId, stored.CreatedBy);
+        Assert.Equal(userId, stored.UpdatedBy);
         Assert.True(stored.UpdatedAt > stored.CreatedAt);
+        user.Client.Dispose();
     }
 }

@@ -6,12 +6,18 @@ using Microsoft.EntityFrameworkCore;
 namespace SupportDesk.Api.Data;
 
 internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant)
-    : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext, INotesDbContext, ITenantDbContext
+    : IdentityDbContext<AppUser>(options), IDataProtectionKeyContext, ITenantDbContext
 {
     private static readonly MethodInfo _applyTenantFilter =
         typeof(AppDbContext).GetMethod(nameof(ApplyTenantFilter), BindingFlags.NonPublic | BindingFlags.Instance)!;
 
-    public DbSet<Note> Notes => Set<Note>();
+    public DbSet<HelpDesk> HelpDesks => Set<HelpDesk>();
+
+    public DbSet<Ticket> Tickets => Set<Ticket>();
+
+    public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
+
+    public DbSet<TicketAttachment> TicketAttachments => Set<TicketAttachment>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -59,8 +65,6 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
             _applyTenantFilter.MakeGenericMethod(entity.ClrType).Invoke(this, [modelBuilder]);
         }
     }
-
-    bool INotesDbContext.IsUniqueViolation(DbUpdateException exception) => DatabaseErrors.IsUniqueViolation(exception);
 
     /// <summary>Hides rows of every organization but <see cref="OrganizationId"/>. With no organization named, it hides them all.</summary>
     private void ApplyTenantFilter<TEntity>(ModelBuilder modelBuilder)

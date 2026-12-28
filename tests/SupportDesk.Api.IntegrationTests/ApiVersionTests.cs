@@ -4,6 +4,7 @@ using System.Text.Json;
 
 namespace SupportDesk.Api.IntegrationTests;
 
+// The desk has one API version. Ekin's v2 notes sample went with the notes example.
 public sealed class ApiVersionTests(ApiFactory api) : IAsyncLifetime
 {
     private HttpClient _client = null!;
@@ -17,34 +18,15 @@ public sealed class ApiVersionTests(ApiFactory api) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Both_versions_serve_the_same_notes_and_only_v1_counts_them()
-    {
-        var created = await _client.PostAsJsonAsync("/v2/notes", new { title = $"Note {Guid.NewGuid():N}" }, TestContext.Current.CancellationToken);
-        var note = await created.Content.ReadFromJsonAsync<NoteResponse>(TestContext.Current.CancellationToken);
-        var query = $"?search={Uri.EscapeDataString(note!.Title)}";
-
-        var v1 = await _client.GetFromJsonAsync<JsonElement>($"/v1/notes{query}", TestContext.Current.CancellationToken);
-        var v2 = await _client.GetFromJsonAsync<JsonElement>($"/v2/notes{query}", TestContext.Current.CancellationToken);
-
-        Assert.Equal($"/v2/notes/{note.Id}", created.Headers.Location?.OriginalString);
-        Assert.Equal(1, v1.GetProperty("totalCount").GetInt64());
-        Assert.False(v2.TryGetProperty("totalCount", out _));
-        Assert.False(v2.GetProperty("hasNextPage").GetBoolean());
-        Assert.Equal(
-            v1.GetProperty("items")[0].GetProperty("id").GetGuid(),
-            v2.GetProperty("items")[0].GetProperty("id").GetGuid());
-    }
-
-    [Fact]
     public async Task Responses_list_the_versions_an_endpoint_supports()
     {
-        var response = await _client.GetAsync("/v1/notes", TestContext.Current.CancellationToken);
+        var response = await _client.GetAsync("/v1/desks", TestContext.Current.CancellationToken);
 
-        Assert.Equal("1, 2", string.Join(", ", response.Headers.GetValues("api-supported-versions")));
+        Assert.Equal("1", string.Join(", ", response.Headers.GetValues("api-supported-versions")));
     }
 
     [Theory]
-    [InlineData("/v3/notes")]
+    [InlineData("/v2/desks")]
     [InlineData("/v2/me")]
     public async Task A_version_an_endpoint_does_not_serve_is_not_found(string url)
     {
@@ -54,17 +36,14 @@ public sealed class ApiVersionTests(ApiFactory api) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Each_version_has_its_own_OpenAPI_document()
+    public async Task The_OpenAPI_document_lists_the_desk()
     {
         using var factory = api.WithWebHostBuilder(builder => builder.UseSetting("Api:ExposeOpenApi", "true"));
         using var client = factory.CreateClient();
 
         var v1 = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json", TestContext.Current.CancellationToken);
-        var v2 = await client.GetFromJsonAsync<JsonElement>("/openapi/v2.json", TestContext.Current.CancellationToken);
 
-        Assert.True(v1.GetProperty("paths").TryGetProperty("/v1/notes", out _));
-        Assert.True(v2.GetProperty("paths").TryGetProperty("/v2/notes", out _));
-        Assert.False(v2.GetProperty("paths").TryGetProperty("/v1/notes", out _));
-        Assert.False(v2.GetProperty("paths").TryGetProperty("/v2/me", out _));
+        Assert.True(v1.GetProperty("paths").TryGetProperty("/v1/tickets", out _));
+        Assert.True(v1.GetProperty("paths").TryGetProperty("/v1/help/{slug}/tickets", out _));
     }
 }

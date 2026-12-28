@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SupportDesk.Api.IntegrationTests.Desk;
 
 namespace SupportDesk.Api.IntegrationTests.Tenancy;
 
@@ -20,17 +21,18 @@ public sealed class ImpersonationTests(ApiFactory api)
     {
         var alice = await TestUsers.SignInNewUserAsync(api);
         var admin = await TestUsers.SignInNewUserAsync(api, Roles.Admin);
+        var desk = await alice.Client.CreateDeskAsync();
+        var opened = await api.OpenTicketAsync(desk.Slug);
         var session = await StartAsync(admin, await IdOfAsync(alice.Email));
         using var support = ClientWith(session.AccessToken);
 
-        var created = await support.PostAsJsonAsync("/v1/notes", new { title = "Fixed by support" }, Token);
-        var note = (await created.Content.ReadFromJsonAsync<NoteResponse>(Token))!;
-        var seenByAlice = await alice.Client.GetAsync($"/v1/notes/{note.Id}", Token);
-        var audit = await admin.Client.GetFromJsonAsync<PagedResult<AdminAuditEntryResponse>>($"/v1/admin/audit?entityType=Note&entityId={note.Id}", Token);
+        var changed = await support.SendInAsync(desk.OrganizationId, HttpMethod.Patch, $"/v1/tickets/{opened.Number}", new { priority = "urgent" });
+        var seenByAlice = await alice.Client.GetFromJsonAsync<TicketResponse>($"/v1/tickets/{opened.Number}", Token);
+        var audit = await admin.Client.GetFromJsonAsync<PagedResult<AdminAuditEntryResponse>>($"/v1/admin/audit?entityType=Ticket&entityId={seenByAlice!.Id}", Token);
 
-        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, seenByAlice.StatusCode);
-        var entry = Assert.Single(audit!.Items);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.Equal("urgent", seenByAlice.Priority);
+        var entry = Assert.Single(audit!.Items, item => item.Action == "Updated");
         Assert.Equal(await IdOfAsync(alice.Email), entry.ActorId);
         Assert.Equal(await IdOfAsync(admin.Email), entry.ImpersonatorId);
         alice.Client.Dispose();
@@ -69,7 +71,7 @@ public sealed class ImpersonationTests(ApiFactory api)
         var expired = await StartAsync(admin, aliceId);
         using var endedClient = ClientWith(ended.AccessToken);
         using var expiredClient = ClientWith(expired.AccessToken);
-        Assert.Equal(HttpStatusCode.OK, (await endedClient.GetAsync("/v1/notes", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await endedClient.GetAsync("/v1/desks", Token)).StatusCode);
 
         (await admin.Client.DeleteAsync($"/v1/admin/impersonation/{ended.SessionId}", Token)).EnsureSuccessStatusCode();
         await using (var scope = api.Services.CreateAsyncScope())
@@ -79,8 +81,8 @@ public sealed class ImpersonationTests(ApiFactory api)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)), Token);
         }
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await endedClient.GetAsync("/v1/notes", Token)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await expiredClient.GetAsync("/v1/notes", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await endedClient.GetAsync("/v1/desks", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await expiredClient.GetAsync("/v1/desks", Token)).StatusCode);
         var sessions = await admin.Client.GetFromJsonAsync<PagedResult<ImpersonationSessionResponse>>($"/v1/admin/impersonation?userId={aliceId}", Token);
         Assert.Contains(sessions!.Items, session => session.Id == ended.SessionId && session.EndedAt is not null);
         alice.Client.Dispose();
@@ -119,8 +121,8 @@ public sealed class ImpersonationTests(ApiFactory api)
         var session = await StartAsync(admin, await IdOfAsync(alice.Email));
         using var support = ClientWith(session.AccessToken);
 
-        var inClosed = await support.GetInAsync(closed.Id, "/v1/notes");
-        var inOpen = await support.GetInAsync(open.Id, "/v1/notes");
+        var inClosed = await support.GetInAsync(closed.Id, "/v1/tickets");
+        var inOpen = await support.GetInAsync(open.Id, "/v1/tickets");
 
         Assert.Equal(HttpStatusCode.Forbidden, inClosed.StatusCode);
         Assert.Equal(HttpStatusCode.OK, inOpen.StatusCode);

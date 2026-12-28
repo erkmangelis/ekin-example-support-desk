@@ -12,10 +12,10 @@ namespace SupportDesk.Api.Infrastructure;
 internal static class FeatureFlags
 {
     /// <summary>
-    /// <c>GET /notes/export</c>, which streams every matching note. On by default; an operations
+    /// <c>GET /tickets/export</c>, which streams the desk's tickets as CSV. On by default; an operations
     /// switch to turn off without a deploy if exports ever slow the database down.
     /// </summary>
-    public const string NoteExport = "NoteExport";
+    public const string TicketExport = "TicketExport";
 
     /// <summary>Flags from configuration, so environment variables and user secrets can switch them.</summary>
     public static WebApplicationBuilder AddFeatureFlags(this WebApplicationBuilder builder)
