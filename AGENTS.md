@@ -64,8 +64,11 @@ fits the task instead of improvising:
   endpoints that change to it with `MapToApiVersion`; see `docs/api.md`.
 - Endpoints return `TypedResults`. Errors are ProblemDetails (`TypedResults.Problem`), never plain strings.
 - Validate request contracts with DataAnnotations; the built-in validation runs them, but only on
-  `public` types and JSON bodies. Multipart forms (tickets and replies with files) are validated by
+  `public` types and JSON bodies: an `internal` record and a form (multipart) body are skipped
+  without a warning. Multipart forms (tickets and replies with files) are validated by
   `FormReader` in `DeskEndpoints.cs`.
+- App types are `internal`. Code that a library generates or finds by reflection sees only public
+  types, so request and response contracts are `public`, and services stay internal.
 - Request contracts list only the fields a client may set. Never bind an entity directly.
 - Settings are typed options classes with `ValidateOnStart`. No secrets in appsettings files.
 - Use the injected `TimeProvider`, not `DateTime.Now`, so tests can control time (analyzer EK0001).
@@ -157,7 +160,8 @@ fits the task instead of improvising:
 - Add an integration test proving one user cannot read or change another user's data.
 - Add an integration test proving one organization cannot read or change another's data, with the
   same user in both (`TenantIsolationTests` is the example). Another organization's organization
-  endpoints answer 404.
+  endpoints answer 404, and so does another organization's resource. Naming an organization the
+  caller is not a member of in `X-Organization-Id` answers 403 ("Not a member"), before any endpoint runs.
 - Support sessions (`Features/Auth/Impersonation.cs`) act as a user. Mark every endpoint that changes
   credentials, contact channels or who may get in, or that exports or deletes data, with
   `.NotWhileImpersonating()`, and never let a session start another one or change `AllowSupportAccess`.

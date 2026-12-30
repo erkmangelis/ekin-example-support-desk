@@ -4,6 +4,7 @@ global using SupportDesk.Api.Data;
 global using SupportDesk.Api.Features.ApiKeys;
 global using SupportDesk.Api.Features.Auth;
 global using SupportDesk.Api.Features.Billing;
+global using SupportDesk.Api.Features.Compliance;
 global using SupportDesk.Api.Features.Files;
 global using SupportDesk.Api.Infrastructure;
 global using SupportDesk.Api.Infrastructure.Email;
