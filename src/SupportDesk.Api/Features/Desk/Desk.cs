@@ -93,8 +93,8 @@ internal sealed class Ticket : IAudited, ITenantOwned
     /// <summary>When it was last marked solved, for the auto-close job.</summary>
     public DateTimeOffset? SolvedAt { get; set; }
 
-    /// <summary>Changes on every save: PostgreSQL's <c>xmin</c>. Two agents changing it at once cannot both win.</summary>
-    public uint Version { get; set; }
+    /// <summary>Changes on every save: SQL Server's <c>rowversion</c>. Two agents changing it at once cannot both win.</summary>
+    public ulong Version { get; set; }
 
     public List<TicketMessage> Messages { get; init; } = [];
 }

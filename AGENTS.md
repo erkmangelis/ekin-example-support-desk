@@ -7,7 +7,7 @@ Guidance for AI coding agents working in this repository. Humans: see README.md.
 SupportDesk is an ASP.NET Core HTTP API on .NET 10 (minimal APIs), generated from the `ek-api`
 template with these options:
 - Authentication: ASP.NET Core Identity API endpoints with bearer tokens under `/v1/auth`.
-- Database: PostgreSQL 18 through EF Core and Npgsql (`src/SupportDesk.Api/Data`).
+- Database: SQL Server 2022 through EF Core and Microsoft.Data.SqlClient (`src/SupportDesk.Api/Data`).
 - Email: SMTP through MailKit, or the log in Development (`src/SupportDesk.Api/Infrastructure/Email`).
 - Jobs: Hangfire, stored in the database (`src/SupportDesk.Api/Infrastructure/Jobs`).
 - Tenancy: organizations in one shared database (`src/SupportDesk.Api/Features/Tenancy`). Requests

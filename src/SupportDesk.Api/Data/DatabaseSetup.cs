@@ -38,7 +38,7 @@ internal static class DatabaseSetup
     public static TBuilder UseAppDatabase<TBuilder>(this TBuilder options, string? connectionString, string? migrationsHistoryTable = null)
         where TBuilder : DbContextOptionsBuilder
     {
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable(migrationsHistoryTable ?? "__EFMigrationsHistory"));
+        options.UseSqlServer(connectionString, sqlServer => sqlServer.MigrationsHistoryTable(migrationsHistoryTable ?? "__EFMigrationsHistory"));
         return options;
     }
 

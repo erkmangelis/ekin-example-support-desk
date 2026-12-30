@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
-using Testcontainers.PostgreSql;
+using Testcontainers.MsSql;
 
 [assembly: AssemblyFixture(typeof(SupportDesk.Api.IntegrationTests.ApiFactory))]
 
@@ -18,12 +18,11 @@ namespace SupportDesk.Api.IntegrationTests;
 
 /// <summary>
 /// One running API for the whole test assembly, in the Testing environment.
-/// It owns a throwaway PostgreSQL container and applies the migrations once before the first test.
+/// It owns a throwaway SQL Server container and applies the migrations once before the first test.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private const string PostgresImage = "postgres:18-alpine";
-    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder(PostgresImage).Build();
+    private readonly MsSqlContainer _database = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-CU21-ubuntu-22.04").Build();
 
     internal const string StorageAccessKey = "test-access-key";
     internal const string StorageSecretKey = "test-secret-key";

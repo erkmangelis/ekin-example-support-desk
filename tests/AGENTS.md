@@ -7,7 +7,7 @@ Rules for the test projects. The root `AGENTS.md` still applies.
 - `tests/SupportDesk.Api.UnitTests`: logic without HTTP or a database. Fast; no Docker.
 - `tests/SupportDesk.Api.IntegrationTests`: the real API through `ApiFactory` (one running API per
   test run) and HTTP calls, as a client would make them.
-  Needs Docker: Testcontainers starts PostgreSQL.
+  Needs Docker: Testcontainers starts SQL Server.
 - `tests/SupportDesk.Analyzers.Tests`: the project's own analyzers (EK0001 and on), each with code that
   must and must not trigger it. See `docs/analyzers.md`.
 

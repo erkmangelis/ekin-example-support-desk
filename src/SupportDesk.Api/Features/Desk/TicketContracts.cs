@@ -107,7 +107,7 @@ public sealed record HistoryResponse(DateTimeOffset At, string? ActorName, strin
 
 public sealed record TicketResponse(
     Guid Id, int Number, string Subject, string CustomerName, string CustomerEmail, string Status, string Priority, AgentRef? Assignee,
-    DateTimeOffset OpenedAt, DateTimeOffset LastActivityAt, uint Version, IReadOnlyList<MessageResponse> Messages, IReadOnlyList<HistoryResponse> History);
+    DateTimeOffset OpenedAt, DateTimeOffset LastActivityAt, ulong Version, IReadOnlyList<MessageResponse> Messages, IReadOnlyList<HistoryResponse> History);
 
 public sealed record TicketCountsResponse(int Open, int Pending, int Solved, int Closed, int Mine, int Unassigned);
 

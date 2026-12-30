@@ -49,22 +49,17 @@ internal sealed record NoteSummary(Guid Id, string Title, DateTimeOffset Created
 internal sealed class NoteSummaries(AppDbContext db)
 {
     private const string Sql = """
-        SELECT "Id", "Title", "CreatedAt"
-        FROM "Notes"
-        WHERE "OwnerId" = @OwnerId AND "DeletedAt" IS NULL
-        ORDER BY "CreatedAt" DESC, "Id" DESC
-        LIMIT @Take
+        SELECT TOP (@Take) [Id], [Title], [CreatedAt]
+        FROM [Notes]
+        WHERE [OwnerId] = @OwnerId AND [DeletedAt] IS NULL
+        ORDER BY [CreatedAt] DESC, [Id] DESC
         """;
-
-    // Npgsql reads timestamptz as a UTC DateTime, so read that and convert.
-    private sealed record Row(Guid Id, string Title, DateTime CreatedAt);
 
     public async Task<IReadOnlyList<NoteSummary>> ListAsync(string ownerId, int take, CancellationToken cancellationToken)
     {
         DbConnection connection = db.Database.GetDbConnection();
         var command = new CommandDefinition(Sql, new { OwnerId = ownerId, Take = take }, cancellationToken: cancellationToken);
-        var rows = await connection.QueryAsync<Row>(command);
-        return [.. rows.Select(row => new NoteSummary(row.Id, row.Title, new DateTimeOffset(row.CreatedAt, TimeSpan.Zero)))];
+        return [.. await connection.QueryAsync<NoteSummary>(command)];
     }
 }
 ```

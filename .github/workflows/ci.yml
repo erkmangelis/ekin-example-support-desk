@@ -83,7 +83,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Start with docker compose
         run: |
-          echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+          # Accepts the SQL Server licence for this throwaway CI database only.
+          printf 'MSSQL_ACCEPT_EULA=Y\nMSSQL_SA_PASSWORD=Ci-%s\n' "$(openssl rand -hex 16)" > .env
           # The bundled storage takes access keys of up to 20 characters.
           printf 'STORAGE_ACCESS_KEY=%s\nSTORAGE_SECRET_KEY=%s\n' "$(openssl rand -hex 10)" "$(openssl rand -hex 20)" >> .env
           echo "DATAPROTECTION_CERTIFICATE=$(bash scripts/dataprotection-certificate.sh)" >> .env

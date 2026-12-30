@@ -1,6 +1,7 @@
 using Hangfire;
 using Hangfire.AspNetCore;
-using Hangfire.PostgreSql;
+using Hangfire.SqlServer;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Options;
 
 namespace SupportDesk.Api.Infrastructure.Jobs;
@@ -18,7 +19,7 @@ internal static class JobsSetup
             .ValidateOnStart();
 
         services.AddScoped<JobIdempotency>();
-        services.AddSingleton<IDistributedLock, PostgresDistributedLock>();
+        services.AddSingleton<IDistributedLock, SqlServerDistributedLock>();
         // Jobs run with this app's own services. Hangfire's default activator is a static that the
         // last app to start in the process replaces, which breaks when tests start several apps.
         services.AddSingleton<JobActivator>(provider => new AspNetCoreJobActivator(provider.GetRequiredService<IServiceScopeFactory>()));
@@ -41,9 +42,9 @@ internal static class JobsSetup
                 .UseSimpleAssemblyNameTypeSerializer()
                 .UseRecommendedSerializerSettings()
                 // Hangfire keeps its tables in the "hangfire" schema and creates them on first use.
-                .UsePostgreSqlStorage(
-                    storage => storage.UseNpgsqlConnection(connectionString),
-                    new PostgreSqlStorageOptions { SchemaName = "hangfire", QueuePollInterval = pollInterval });
+                .UseSqlServerStorage(
+                    () => new SqlConnection(connectionString),
+                    new SqlServerStorageOptions { SchemaName = "hangfire", QueuePollInterval = pollInterval });
         });
 
         // Read before the app is built: in a split deployment only the worker runs the server.

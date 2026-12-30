@@ -21,12 +21,16 @@
   <ItemGroup Label="Data">
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.16" />
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
+    <!-- Microsoft.Data.SqlClient brings 9.0.11, which has known vulnerabilities. -->
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <!-- Demo only: the demo's database-per-visitor copies use PostgreSQL's CREATE DATABASE ... TEMPLATE. -->
+    <PackageVersion Include="Npgsql" Version="10.0.4" />
   </ItemGroup>
   <ItemGroup Label="Jobs">
     <!-- Hangfire is LGPL-3.0 (free for commercial use); Hangfire Pro is not needed. -->
     <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />
-    <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />
+    <PackageVersion Include="Hangfire.SqlServer" Version="1.8.25" />
     <!-- Hangfire.Core asks for 11.0.1, which has a known vulnerability. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
@@ -54,7 +58,7 @@
     <PackageVersion Include="System.Formats.Cbor" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
-    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>

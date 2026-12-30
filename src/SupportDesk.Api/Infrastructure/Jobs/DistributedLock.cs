@@ -1,7 +1,6 @@
-using System.Security.Cryptography;
-using System.Text;
+using System.Data;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Options;
-using Npgsql;
 
 namespace SupportDesk.Api.Infrastructure.Jobs;
 
@@ -19,24 +18,30 @@ internal interface IDistributedLock
 }
 
 /// <summary>
-/// A PostgreSQL session advisory lock, held on a connection of its own. If the app dies, the database
-/// ends the session and the lock goes with it.
+/// A SQL Server application lock (<c>sp_getapplock</c>) owned by a session of its own. If the app dies,
+/// the database ends the session and the lock goes with it.
 /// </summary>
-internal sealed class PostgresDistributedLock(IOptions<DatabaseOptions> options) : IDistributedLock
+internal sealed class SqlServerDistributedLock(IOptions<DatabaseOptions> options) : IDistributedLock
 {
     public async Task<IAsyncDisposable?> TryAcquireAsync(string name, CancellationToken cancellationToken)
     {
-        // Advisory locks take a 64-bit key: the first 8 bytes of the name's SHA-256.
-        var key = BitConverter.ToInt64(SHA256.HashData(Encoding.UTF8.GetBytes(name)));
-        var connection = new NpgsqlConnection(options.Value.ConnectionString);
+        var connection = new SqlConnection(options.Value.ConnectionString);
         try
         {
             await connection.OpenAsync(cancellationToken);
-            await using var command = new NpgsqlCommand("SELECT pg_try_advisory_lock(@key)", connection);
-            command.Parameters.AddWithValue("key", key);
-            if (await command.ExecuteScalarAsync(cancellationToken) is true)
+            await using var command = new SqlCommand("sp_getapplock", connection) { CommandType = CommandType.StoredProcedure };
+            command.Parameters.AddWithValue("@Resource", name);
+            command.Parameters.AddWithValue("@LockMode", "Exclusive");
+            command.Parameters.AddWithValue("@LockOwner", "Session");
+            command.Parameters.AddWithValue("@LockTimeout", 0);
+            var result = command.Parameters.Add("@Result", SqlDbType.Int);
+            result.Direction = ParameterDirection.ReturnValue;
+            await command.ExecuteNonQueryAsync(cancellationToken);
+
+            // 0 or 1: granted. Negative: held elsewhere, or an error.
+            if ((int)result.Value >= 0)
             {
-                return new Held(connection, key);
+                return new Held(connection, name);
             }
         }
         catch
@@ -49,15 +54,16 @@ internal sealed class PostgresDistributedLock(IOptions<DatabaseOptions> options)
         return null;
     }
 
-    private sealed class Held(NpgsqlConnection connection, long key) : IAsyncDisposable
+    private sealed class Held(SqlConnection connection, string name) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
         {
             try
             {
-                await using var command = new NpgsqlCommand("SELECT pg_advisory_unlock(@key)", connection);
-                command.Parameters.AddWithValue("key", key);
-                await command.ExecuteScalarAsync();
+                await using var command = new SqlCommand("sp_releaseapplock", connection) { CommandType = CommandType.StoredProcedure };
+                command.Parameters.AddWithValue("@Resource", name);
+                command.Parameters.AddWithValue("@LockOwner", "Session");
+                await command.ExecuteNonQueryAsync();
             }
             finally
             {

@@ -101,8 +101,8 @@ if (held is null)
 }
 ```
 
-Here it is a PostgreSQL advisory lock, held on its own connection until it is disposed or the
-connection drops.
+Here it is a SQL Server application lock (`sp_getapplock`), held on its own connection until it is
+disposed or the connection drops.
 Hangfire already runs each recurring job once per scheduled time across instances; use the lock for
 work that runs outside jobs.
 

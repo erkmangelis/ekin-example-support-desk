@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly PostgreSQL backup for the compose deployment. See docs/database.md.
+# Nightly SQL Server backup for the compose deployment. See docs/database.md.
 #   crontab -e
 #   15 3 * * * cd /srv/supportdesk && ./scripts/backup.sh >> backups/backup.log 2>&1
 set -euo pipefail
@@ -8,10 +8,14 @@ cd "$(dirname "$0")/.."
 KEEP_DAYS="${KEEP_DAYS:-14}"
 mkdir -p backups
 
-file="backups/app-$(date -u +%Y%m%dT%H%M%SZ).dump"
-# Custom format: compressed, and restorable table by table with pg_restore.
-docker compose exec -T db pg_dump --username app --dbname app --format custom > "$file.partial"
+name="app-$(date -u +%Y%m%dT%H%M%SZ).bak"
+file="backups/$name"
+# A full, compressed backup written inside the container, then copied out and removed there.
+docker compose exec -T db bash -c "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"\$MSSQL_SA_PASSWORD\" -C -b \
+  -Q \"BACKUP DATABASE [app] TO DISK = N'/var/opt/mssql/data/$name' WITH COMPRESSION, INIT\" > /dev/null"
+docker compose cp "db:/var/opt/mssql/data/$name" "$file.partial"
+docker compose exec -T db rm "/var/opt/mssql/data/$name"
 mv "$file.partial" "$file"
 echo "$(date -u +%FT%TZ) wrote $file ($(du -h "$file" | cut -f1))"
 
-find backups -name 'app-*.dump' -mtime +"$KEEP_DAYS" -delete
+find backups -name 'app-*.bak' -mtime +"$KEEP_DAYS" -delete

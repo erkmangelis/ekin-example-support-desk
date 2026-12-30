@@ -16,7 +16,7 @@ services:
       # TLS ends at the tunnel; trust X-Forwarded-* only from the compose network.
       ForwardedHeaders__KnownNetworks__0: 172.16.0.0/12
       Api__UseHttpsRedirection: "false"
-      ConnectionStrings__Default: Host=db;Database=app;Username=app;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      ConnectionStrings__Default: Server=db;Database=app;User Id=sa;Password=${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True
       # Encrypts the keys behind tokens and cookies in the database: scripts/dataprotection-certificate.sh
       DataProtection__Certificate: ${DATAPROTECTION_CERTIFICATE:?set DATAPROTECTION_CERTIFICATE in .env}
       Email__FromAddress: ${EMAIL_FROM:?set EMAIL_FROM in .env}
@@ -57,29 +57,31 @@ services:
       target: migrator
     image: ${API_IMAGE:-supportdesk-api}-migrator:${API_TAG:-local}
     environment:
-      ConnectionStrings__Default: Host=db;Database=app;Username=app;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      ConnectionStrings__Default: Server=db;Database=app;User Id=sa;Password=${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True
     depends_on:
       db:
         condition: service_healthy
     restart: "no"
 
   db:
-    image: postgres:18-alpine
+    # Runs on amd64 only: there is no SQL Server image for ARM (a Raspberry Pi).
+    image: mcr.microsoft.com/mssql/server:2022-CU21-ubuntu-22.04
     restart: unless-stopped
     environment:
-      POSTGRES_DB: app
-      POSTGRES_USER: app
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      ACCEPT_EULA: ${MSSQL_ACCEPT_EULA:?set MSSQL_ACCEPT_EULA=Y in .env to accept the SQL Server licence}
+      MSSQL_PID: ${MSSQL_PID:-Express}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}
     # Loopback only: reachable from `dotnet run` on this machine, never from the network.
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${MSSQL_PORT:-1433}:1433"
     volumes:
-      - db-data:/var/lib/postgresql
+      - db-data:/var/opt/mssql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
+      start_period: 20s
 
   # Private S3-compatible object storage on this machine (RustFS, Apache-2.0). To use Cloudflare R2
   # or another provider instead, remove this service and the api's dependency on it, and set the

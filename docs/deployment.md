@@ -7,14 +7,15 @@ management. Any other TLS-terminating proxy (Caddy, Traefik, Tailscale Funnel) w
 ```text
 client --HTTPS--> Cloudflare --tunnel--> cloudflared --HTTP--> api:8080
                                                                    |
-                                                                   db (PostgreSQL 18)
+                                                                   db (SQL Server 2022)
 ```
 
 ## 1. Prepare the machine
 
 - Raspberry Pi 5 with 64-bit Raspberry Pi OS, or a VPS with Debian or Ubuntu.
 - Install Docker Engine and the compose plugin: <https://docs.docker.com/engine/install/>.
-- On a Pi, boot from an SSD rather than the SD card if the database is busy.
+- SQL Server has no ARM image, so a Raspberry Pi cannot run it: use an amd64 VPS, or point
+  `ConnectionStrings__Default` at a managed SQL Server (Azure SQL) and remove the `db` service.
 
 ## 2. Get the code and secrets on the machine
 
@@ -24,7 +25,9 @@ git clone <your repository> /srv/supportdesk && cd /srv/supportdesk
 cp .env.example .env && chmod 600 .env
 ```
 
-Fill in `.env`: `POSTGRES_PASSWORD` (`openssl rand -base64 32`) and, for step 4, `TUNNEL_TOKEN`.
+Fill in `.env`: `MSSQL_ACCEPT_EULA=Y` once you have read the licence terms, `MSSQL_SA_PASSWORD`
+(`openssl rand -base64 32`), and, for step 4, `TUNNEL_TOKEN`. `MSSQL_PID=Express` is free in
+production up to 10 GB per database; a bigger edition needs a licence.
 Add `DATAPROTECTION_CERTIFICATE`: run `bash scripts/dataprotection-certificate.sh` and paste its one
 line. It encrypts the keys behind sign-ins in the database; keep a copy with your backups (see
 [account-security.md](account-security.md)).
@@ -85,7 +88,7 @@ All settings can be set as environment variables with `__` between sections.
 | `RateLimiting__Enabled` | `true` | Rate limiting; `RATE_LIMITING_ENABLED=false` in `.env` turns it off for a load test |
 | `Localization__Languages__0` | `en`, `tr` | Languages the API answers in; see [localization.md](localization.md) |
 | `FeatureManagement__NoteExport` | `true` | Feature flags; see [feature-flags.md](feature-flags.md) |
-| `ConnectionStrings__Default` | none, required | PostgreSQL connection string |
+| `ConnectionStrings__Default` | none, required | SQL Server connection string |
 | `Identity__SignIn__RequireConfirmedEmail` | `true` | Users must confirm their email before signing in |
 | `Passkeys__ServerDomain` | the API's host | WebAuthn relying party id; set it to the site when the frontend is on another host |
 | `Email__FromAddress` | none, required | Sender address |

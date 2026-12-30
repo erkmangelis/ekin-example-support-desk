@@ -55,9 +55,9 @@ place of Ekin's notes example. Build the web app once with `cd web && npm ci && 
 ### Run it
 
 ```bash
-cp .env.example .env                 # set POSTGRES_PASSWORD
+cp .env.example .env                 # set MSSQL_ACCEPT_EULA=Y and MSSQL_SA_PASSWORD
 docker compose up -d db
-dotnet user-secrets set ConnectionStrings:Default "Host=localhost;Database=app;Username=app;Password=<the same password>" --project src/SupportDesk.Api
+dotnet user-secrets set ConnectionStrings:Default "Server=localhost;Database=app;User Id=sa;Password=<the same password>;TrustServerCertificate=True" --project src/SupportDesk.Api
 dotnet run --project src/SupportDesk.Api
 ```
 
@@ -186,7 +186,7 @@ dotnet format --verify-no-changes
 dotnet test
 ```
 
-Integration tests start throwaway PostgreSQL and RustFS containers with Testcontainers, so Docker must be running.
+Integration tests start throwaway SQL Server and RustFS containers with Testcontainers, so Docker must be running.
 CI (`.github/workflows/ci.yml`) runs the same commands with warnings as errors, then starts the
 container and runs the k6 load test in `loadtest/` against it ([docs/load-testing.md](docs/load-testing.md)).
 `.github/workflows/security.yml` and `codeql.yml` check for vulnerable packages, leaked secrets

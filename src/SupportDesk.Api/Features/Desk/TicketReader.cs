@@ -93,12 +93,13 @@ internal sealed class TicketReader(AppDbContext db, TenantContext tenant, Organi
 
         if (!string.IsNullOrWhiteSpace(text))
         {
+            // Like ignores case through the database's default collation.
             var pattern = $"%{EscapeLike(text.Trim())}%";
             tickets = int.TryParse(text.Trim().TrimStart('#'), out var number)
-                ? tickets.Where(ticket => ticket.Number == number || EF.Functions.ILike(ticket.Subject, pattern, "\\"))
-                : tickets.Where(ticket => EF.Functions.ILike(ticket.Subject, pattern, "\\")
-                    || EF.Functions.ILike(ticket.CustomerName, pattern, "\\")
-                    || EF.Functions.ILike(ticket.CustomerEmail, pattern, "\\"));
+                ? tickets.Where(ticket => ticket.Number == number || EF.Functions.Like(ticket.Subject, pattern, "\\"))
+                : tickets.Where(ticket => EF.Functions.Like(ticket.Subject, pattern, "\\")
+                    || EF.Functions.Like(ticket.CustomerName, pattern, "\\")
+                    || EF.Functions.Like(ticket.CustomerEmail, pattern, "\\"));
         }
 
         var total = await tickets.LongCountAsync(cancellationToken);
@@ -240,5 +241,5 @@ internal sealed class TicketReader(AppDbContext db, TenantContext tenant, Organi
     private static string DisplayName(string? displayName, string? email) =>
         !string.IsNullOrWhiteSpace(displayName) ? displayName : email is { } address ? address.Split('@')[0] : "Agent";
 
-    private static string EscapeLike(string text) => text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+    private static string EscapeLike(string text) => text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_").Replace("[", "\\[");
 }

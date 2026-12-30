@@ -13,7 +13,7 @@ internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbCon
 {
     /// <summary>The connection string design-time contexts use; feature contexts share it.</summary>
     public static string ConnectionString => Environment.GetEnvironmentVariable("ConnectionStrings__Default")
-        ?? "Host=localhost;Database=design_time";
+        ?? "Server=localhost;Database=design_time;TrustServerCertificate=True";
 
     public AppDbContext CreateDbContext(string[] args)
     {

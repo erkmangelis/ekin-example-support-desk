@@ -7,7 +7,7 @@
   "options": {
     "architecture": "compact",
     "auth": "identity",
-    "db": "postgres",
+    "db": "sqlserver",
     "email": "smtp",
     "jobs": "hangfire",
     "storage": "s3",

@@ -1,19 +1,12 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace SupportDesk.Api.Data;
 
 internal static class DatabaseErrors
 {
+    // 2601: duplicate key in a unique index. 2627: unique or primary key constraint.
     /// <summary>Whether the save failed because a unique index or primary key already holds the value.</summary>
     public static bool IsUniqueViolation(DbUpdateException exception) =>
-        exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
-
-    /// <summary>
-    /// Whether PostgreSQL refused a text value the caller sent: a NUL character, which PostgreSQL text
-    /// cannot hold, or bytes that are not valid in the database's encoding. The request is at fault (400).
-    /// </summary>
-    public static bool IsInvalidText(Exception exception) =>
-        exception is PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire or PostgresErrorCodes.UntranslatableCharacter }
-        || (exception.InnerException is { } inner && IsInvalidText(inner));
+        exception.InnerException is SqlException { Number: 2601 or 2627 };
 }

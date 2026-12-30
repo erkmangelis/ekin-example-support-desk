@@ -53,6 +53,7 @@ app.MapRealtimeHub();
 app.MapJobsDashboard();
 app.MapWebAppFallback();
 
-await app.PrepareDatabaseAsync();
+// Storage first: the development seed stores the sample tickets' files.
 await app.PrepareStorageAsync();
+await app.PrepareDatabaseAsync();
 await app.RunAsync();
